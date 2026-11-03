@@ -1,6 +1,8 @@
-"""Rolling-origin evaluation of the neural models (ConvLSTM 'M' and per-cell LSTM 'B3').
+"""Rolling-origin evaluation of the neural models: M ConvLSTM, B3 per-cell LSTM, and the pre-registered
+G ConvGRU, U small U-Net and R persistence-residual ConvLSTM (docs/PREREGISTRATION.md).
 
-python3 run_rolling_nn.py [any|breeding] [convlstm|celllstm] [env|sight|sight_month] [seed]
+python3 run_rolling_nn.py [any|breeding] [convlstm|celllstm|convgru|unet|resconvlstm] [env|sight|sight_month] [seed]
+R always uses the sight_month_pers inputs. The device is CUDA when available ($AGRI_DEVICE overrides).
 
 One multi-head network is refitted at each refit cut-off. The cut-offs are the first origins of the
 groups of six used for the 28-day horizon; an evaluation forecast at origin o uses the latest model
@@ -19,7 +21,10 @@ target = sys.argv[1] if len(sys.argv) > 1 else C.PRIMARY_TARGET
 kind = sys.argv[2] if len(sys.argv) > 2 else "convlstm"
 variant = sys.argv[3] if len(sys.argv) > 3 else "env"
 seed = int(sys.argv[4]) if len(sys.argv) > 4 else 0
-name = {"convlstm": "M ConvLSTM", "celllstm": "B3 per-cell LSTM"}[kind] + ("" if variant == "env" else f" [{variant}]")
+if kind == "resconvlstm":
+    variant = "sight_month_pers"
+name = {"convlstm": "M ConvLSTM", "celllstm": "B3 per-cell LSTM", "convgru": "G ConvGRU", "unet": "U small U-Net",
+        "resconvlstm": "R persistence-residual ConvLSTM"}[kind] + ("" if variant == "env" else f" [{variant}]")
 epochs_first, epochs_next = (30, 12)
 
 S = Samples(target, include_all=True)
@@ -27,7 +32,7 @@ D = N.OriginData(S)
 ev = {j: R.eval_indices(S, j) for j in range(len(C.HORIZONS))}
 groups28 = R.make_groups(ev[0], 6)
 cutoffs = [S.origin_date[g[0]] for g in groups28]
-print(f"{name} target={target}: {len(cutoffs)} refits at {cutoffs[0]}..{cutoffs[-1]}", flush=True)
+print(f"{name} target={target}: {len(cutoffs)} refits at {cutoffs[0]}..{cutoffs[-1]} on {N.pick_device()}", flush=True)
 
 import os, pickle
 tag = f"{target}_{kind}" + ("" if variant == "env" and seed == 0 else f"_{variant}_s{seed}")
@@ -55,7 +60,7 @@ for gi, cut in enumerate(cutoffs):
             preds[j][sel] = model.predict(D, ev[j][sel])
     prev = model
     pickle.dump(dict(preds=preds, log=log, next=gi + 1,
-                     state={k: v.clone() for k, v in model.net.state_dict().items()}), open(ckpt, "wb"))
+                     state={k: v.detach().cpu().clone() for k, v in model.net.state_dict().items()}), open(ckpt, "wb"))
 
 rows, per, allp = [], [], {}
 for j, h in enumerate(C.HORIZONS):

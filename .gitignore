@@ -1,0 +1,6 @@
+__pycache__/
+kaggle/dist/
+kaggle/results/
+kaggle.json
+output/ckpt_*.pkl
+prototype/web/node_modules/.vite/

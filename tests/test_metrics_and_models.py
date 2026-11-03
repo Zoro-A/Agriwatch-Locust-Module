@@ -91,3 +91,15 @@ def test_b0_prior_is_a_probability_map_with_sensible_mean(S):
     assert P.shape == (len(va), C.N_ROWS, C.N_COLS) and P.min() >= 0 and P.max() <= 1
     train_prev = S.Y[tr].sum() / S.M[tr].sum()
     assert 0.2 * train_prev < P.mean() < 5 * train_prev
+
+
+def test_paired_bootstrap_and_holm():
+    import metrics as Mx
+    rng = np.random.default_rng(1)
+    Y = (rng.random((40, 6, 6)) > 0.6).astype(np.uint8); M = np.ones_like(Y)
+    good = np.clip(Y * 0.7 + rng.random(Y.shape) * 0.3, 0, 1); noise = rng.random(Y.shape)
+    same = Mx.paired_bootstrap(Mx.pr_auc, noise, noise, Y, M, n_boot=200)
+    assert same["diff"] == 0 and same["p"] == 1.0              # identical forecasts never "win"
+    better = Mx.paired_bootstrap(Mx.pr_auc, good, noise, Y, M, n_boot=200)
+    assert better["diff"] > 0 and better["lo"] > 0 and better["p"] < 0.01
+    assert np.allclose(Mx.holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])

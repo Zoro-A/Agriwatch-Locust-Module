@@ -18,6 +18,7 @@ class Samples:
 
     def __init__(self, target: str = C.PRIMARY_TARGET, out_dir: str = os.path.join(HERE, "output"),
                  include_all: bool = False):
+        self.target = target
         lab = np.load(os.path.join(out_dir, "labels.npz"), allow_pickle=True)
         fea = np.load(os.path.join(out_dir, "features.npz"), allow_pickle=True)
         self.X = fea["X"]                                  # (T, 6, 28, 24)

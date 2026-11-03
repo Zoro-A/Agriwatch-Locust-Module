@@ -53,3 +53,38 @@ def test_input_variants_shapes_and_no_future_sightings():
         assert x.shape == (C.SEQ_LEN, c, C.N_ROWS, C.N_COLS) and np.isfinite(x).all()
     # the last input step must end on or before the forecast origin
     assert str(S.step_end[S.win_stop[k] - 1]) <= str(S.origin_date[k])
+
+
+# ---- pre-registered follow-up models (docs/PREREGISTRATION.md)
+@pytest.mark.parametrize("kind", ["convgru", "unet", "resconvlstm"])
+def test_new_models_output_shape(kind):
+    c = N.VARIANTS["sight_month_pers" if kind == "resconvlstm" else "sight_month"]
+    m = N.KINDS[kind](c_in=c).eval()
+    x = torch.rand(2, C.SEQ_LEN, c, C.N_ROWS, C.N_COLS)
+    assert m(x).shape == (2, 3, C.N_ROWS, C.N_COLS)
+
+
+def test_residual_model_starts_as_calibrated_persistence():
+    m = N.ResidualConvLSTMNet().eval()
+    x = torch.rand(1, C.SEQ_LEN, N.VARIANTS["sight_month_pers"], C.N_ROWS, C.N_COLS)
+    p = x[0, -1, -1].clamp(N.PERS_CLIP, 1 - N.PERS_CLIP)
+    out = torch.sigmoid(m(x))[0]
+    for j in range(3):                         # a = 1, b = 0, zero correction -> the clipped persistence map
+        assert torch.allclose(out[j], p, atol=1e-5)
+
+
+def test_persistence_channel_matches_the_baseline_rule():
+    from dataset import Samples
+    from baselines import Persistence
+    for target, ch in (("any", 0), ("breeding", 1)):
+        S = Samples(target, include_all=True)
+        k = len(S.origin_idx) // 2
+        x = N.build_input(S, k, "sight_month_pers")
+        ref = Persistence(ch).predict(S, [k])[0]
+        assert np.allclose(x[:, -1], ref[None], atol=1e-6)      # same map at every step, from past sightings only
+
+
+def test_device_selection_and_override(monkeypatch):
+    assert N.NeuralRisk(device="cpu").device.type == "cpu"
+    monkeypatch.setenv("AGRI_DEVICE", "cpu")
+    assert N.pick_device().type == "cpu"

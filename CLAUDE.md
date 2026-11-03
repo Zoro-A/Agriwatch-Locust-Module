@@ -1,7 +1,7 @@
 # AgriWatch locust module — project guide for Claude (run locally or in the cloud)
 
 Read this file first. It tells you what the project is, how to run and test it, how the code and data fit
-together, what the results are, and which mistakes to avoid. Last updated 22 Oct 2026.
+together, what the results are, and which mistakes to avoid. Last updated 3 Nov 2026.
 
 ## 1. What this is
 - **AgriWatch** is a FAST NUCES Lahore final-year project (F26-061). Team: Mahhee Ibn Ahmar Bukhari (23L-0990, leads the
@@ -17,7 +17,7 @@ together, what the results are, and which mistakes to avoid. Last updated 22 Oct
 ```
 python3 -m venv .venv && source .venv/bin/activate        # Windows: python -m venv .venv ; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt                           # numpy pandas pytest scikit-learn lightgbm torch matplotlib
-python -m pytest -q tests                                 # expect 63 passed (~15 s)
+python -m pytest -q tests                                 # expect 72 passed (~20 s)
 python3 prototype/app.py                                  # interactive prototype at http://127.0.0.1:8000
 ```
 Python 3.11/3.12. CPU only is fine (the ConvLSTM has 265,539 parameters; one multi-refit run takes ~25 min on 2 cores).
@@ -33,19 +33,22 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 | `sightings.py` | Recent-sightings channels (any / breeding / surveyed per step) → `output/sightings.npz` |
 | `dataset.py` | `Samples` class: (origin, horizon) samples, `window(k)`, `sight_window(k)`, Y/M arrays, block tags |
 | `baselines.py` | B0 prior, B1 logistic, B2 random forest, B2b LightGBM+neighbours, `Persistence`, S2/S2b with sightings |
-| `nn_models.py` | `ConvLSTMNet`, `CellLSTMNet`, `OriginData`, `masked_bce`, `NeuralRisk` (fit/predict), input variants |
+| `nn_models.py` | `ConvLSTMNet`, `CellLSTMNet`, and the pre-registered `ConvGRUNet` (G), `UNetSmall` (U), `ResidualConvLSTMNet` (R); `KINDS`, `OriginData`, `masked_bce`, `NeuralRisk` (fit/predict, CPU or CUDA via `pick_device` / `$AGRI_DEVICE`), input variants |
 | `metrics.py` | PR-AUC, recall@top-X% area, tolerant recall, Brier, block bootstrap, paired differences |
 | `rolling.py` | Rolling-origin protocol helpers (`eval_indices`, `make_groups`, `train_indices`) |
 | `run_baselines.py` | Baselines fitted on TRAIN, scored on VAL (development only) |
 | `run_rolling.py` | Rolling-origin evaluation of all baselines → `output/rolling_{target}.csv` |
-| `run_rolling_nn.py` | Rolling-origin ConvLSTM / per-cell LSTM (checkpoint + resume) |
+| `run_rolling_nn.py` | Rolling-origin run of any neural kind (convlstm, celllstm, convgru, unet, resconvlstm; checkpoint + resume) |
+| `run_jobs.py` | The 25 pre-registered jobs (Wave A + B): `--list`, `--smoke`, runs locally or on every GPU in parallel |
+| `compare_models.py` | Applies the pre-registered decision rule (seed ensemble, paired bootstrap, Holm) → `docs/RESULTS_FINAL.md` |
+| `kaggle/` | `make_bundle.py` (dataset + kernel upload), `kaggle_entry.py` (runs the jobs on T4 x2), `README.md` (steps) |
 | `run_queue.sh` | Resumable queue of the sight_month seed runs (skips finished CSVs) |
 | `make_summary.py` | Builds `docs/RESULTS.md` from the CSVs |
 | `prototype/` | `app.py` (web app), `forecast_demo.py` (static dashboard), `export_model.py`, `model/*.pt`, `dashboard.html`, README |
 | `gee/extract_inputs.js` | Earth Engine extraction script (already run; outputs are in `data/inputs`) |
 | `queries.txt` | The BigQuery SQL used to pull the FAO catalogue |
-| `tests/` | 63 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
-| `docs/` | `RESULTS.md`, the revised report PDF |
+| `tests/` | 72 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
+| `docs/` | `PREREGISTRATION.md` (next models, fixed settings, decision rule), `RESULTS.md`, `RESULTS_FINAL.md`, the revised report PDF |
 | `output/`, `logs/` | Generated arrays, result CSVs, per-run logs |
 
 ## 4. Data (what each file is)
@@ -103,7 +106,10 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 Conclusion to state plainly: **the ConvLSTM does not beat persistence** (it ties at 56 d); bootstrap intervals are wide (~0.3–0.65) and
 overlap. The only apparent neural win (per-cell LSTM, breeding target, 56 d) is not claimable. Full tables: `docs/RESULTS.md`,
 `output/rolling_all_models.csv`, `output/rolling_nn_*.csv`.
-**Not run yet:** breeding-target ConvLSTM seeds, per-cell LSTM seeds 1–2 (run `./run_queue.sh`; it resumes from checkpoints).
+**Not run yet (pre-registered 3 Nov 2026, `docs/PREREGISTRATION.md`):** Wave A = breeding-target ConvLSTM seeds 0–2 and per-cell
+LSTM seeds 1–2; Wave B = ConvGRU, small U-Net and persistence-residual ConvLSTM, 3 seeds × 2 targets. Run with `run_jobs.py`
+(heavy: use Kaggle T4 x2, see `kaggle/README.md`), then `compare_models.py`. The 3-seed ConvLSTM ensemble (mean of the seeds'
+maps) scores 0.485 / 0.458 / 0.439, still not significantly above persistence.
 
 ## 8. Prototype (`prototype/`)
 - `python3 prototype/app.py [--port 8000]`: pick an origin; **live** runs `prototype/model/convlstm_any_sight_month.pt` (seed 1, the
@@ -120,7 +126,8 @@ overlap. The only apparent neural win (per-cell LSTM, breeding target, 56 d) is 
 python build_labels.py && python build_features.py && python sightings.py      # rebuild arrays from data/ (sightings.py writes output/sightings.npz when run as a script)
 python run_rolling.py any                                                      # baselines, rolling origin (also: breeding)
 python run_rolling_nn.py any convlstm sight_month 0                            # args: target kind variant seed
-./run_queue.sh                                                                 # remaining seed runs, resumable
+python run_jobs.py --list                                                      # pre-registered jobs; --wave A|B|all to run them
+python compare_models.py                                                       # decision rule -> docs/RESULTS_FINAL.md
 python make_summary.py                                                         # refresh docs/RESULTS.md
 python -m pytest -q tests
 ```
@@ -131,7 +138,8 @@ Outputs: `output/rolling_nn_{target}_{kind}[_{variant}_s{seed}].csv|.log|_by_per
 - **Never leak the future.** Anything fitted (climatology, scalers, models, thresholds) may use only data/labels available at the cut-off.
   Keep the no-future-label tests green. Hyperparameters are fixed in advance; do not tune on rolling results.
 - Keep `config.py` the single source of truth. Add new experiments as new variants/flags, not by editing old results.
-- Add a variant or model → add a test in `tests/`; keep the suite green (63 tests).
+- Add a variant or model → add a test in `tests/`; keep the suite green (72 tests). New models after 3 Nov 2026 must be
+  added to `docs/PREREGISTRATION.md` (or its Deviations section) before they are run.
 - Cloud/sandbox note: long runs can be killed by container restarts. Use the checkpoint/resume path and relaunch `run_queue.sh`.
   Do not use `pkill -f <script name>` from a tool call (it kills your own shell); use `pkill -x` or the PID.
 - Metrics are on **known cells only**; "unknown" is not "negative". Do not add random negatives without making it an explicit,

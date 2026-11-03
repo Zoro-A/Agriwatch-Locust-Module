@@ -100,6 +100,31 @@ def block_bootstrap(metric, P, Y, M, n_boot=1000, seed=0):
     return float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
+def paired_bootstrap(metric, PA, PB, Y, M, n_boot=1000, seed=0):
+    """metric(A) - metric(B) on the SAME resampled forecast origins. Returns the observed difference, its 95%
+    interval and the one-sided p-value for "difference <= 0" (share of resamples at or below zero)."""
+    rng = np.random.default_rng(seed)
+    n = len(PA); d = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, n)
+        a, b = metric(PA[idx], Y[idx], M[idx]), metric(PB[idx], Y[idx], M[idx])
+        if not (np.isnan(a) or np.isnan(b)):
+            d.append(a - b)
+    d = np.array(d)
+    return {"diff": float(metric(PA, Y, M) - metric(PB, Y, M)), "lo": float(np.percentile(d, 2.5)),
+            "hi": float(np.percentile(d, 97.5)), "p": float((d <= 0).mean())}
+
+
+def holm(pvals):
+    """Holm step-down adjusted p-values (same order as the input)."""
+    p = np.asarray(pvals, float); m = len(p)
+    order = np.argsort(p); adj = np.empty(m); run = 0.0
+    for rank, i in enumerate(order):
+        run = max(run, min(1.0, (m - rank) * p[i]))
+        adj[i] = run
+    return adj
+
+
 def summary(P, Y, M, qs=(5, 10, 20), n_boot=1000):
     lo, hi = block_bootstrap(pr_auc, P, Y, M, n_boot)
     out = {"known_cells": int(M.sum()), "positives": int((Y.astype(bool) & M.astype(bool)).sum()),
