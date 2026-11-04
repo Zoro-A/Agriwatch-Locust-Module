@@ -1,0 +1,13 @@
+R persistence-residual ConvLSTM [sight_month_pers] target=breeding: 8 refits at 2018-12-19..2020-10-15 on cuda
+refit 1/8 cutoff 2018-12-19: 202 train origins, 7 epochs, best val PR-AUC 0.001, 13s elapsed
+refit 2/8 cutoff 2019-03-22: 207 train origins, 12 epochs, best val PR-AUC 0.003, 26s elapsed
+refit 3/8 cutoff 2019-06-26: 212 train origins, 12 epochs, best val PR-AUC 0.019, 53s elapsed
+refit 4/8 cutoff 2019-09-30: 217 train origins, 9 epochs, best val PR-AUC 0.324, 74s elapsed
+refit 5/8 cutoff 2020-01-01: 222 train origins, 7 epochs, best val PR-AUC 0.532, 90s elapsed
+refit 6/8 cutoff 2020-04-06: 226 train origins, 10 epochs, best val PR-AUC 0.487, 114s elapsed
+refit 7/8 cutoff 2020-07-11: 231 train origins, 7 epochs, best val PR-AUC 0.498, 131s elapsed
+refit 8/8 cutoff 2020-10-15: 236 train origins, 7 epochs, best val PR-AUC 0.334, 149s elapsed
+[breeding h=28] R persistence-residual ConvLSTM [sight_month_pers] PR-AUC 0.465 [0.292,0.622] prev 0.174 lift 2.67 rec@10% 0.320 tol-rec@10% 0.531 brier 0.161
+[breeding h=42] R persistence-residual ConvLSTM [sight_month_pers] PR-AUC 0.393 [0.231,0.538] prev 0.173 lift 2.27 rec@10% 0.224 tol-rec@10% 0.415 brier 0.164
+[breeding h=56] R persistence-residual ConvLSTM [sight_month_pers] PR-AUC 0.371 [0.220,0.505] prev 0.172 lift 2.15 rec@10% 0.186 tol-rec@10% 0.341 brier 0.165
+done

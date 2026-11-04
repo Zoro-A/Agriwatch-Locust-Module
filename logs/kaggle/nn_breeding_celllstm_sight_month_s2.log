@@ -1,0 +1,13 @@
+B3 per-cell LSTM [sight_month] target=breeding: 8 refits at 2018-12-19..2020-10-15 on cuda
+refit 1/8 cutoff 2018-12-19: 202 train origins, 8 epochs, best val PR-AUC 0.000, 6s elapsed
+refit 2/8 cutoff 2019-03-22: 207 train origins, 12 epochs, best val PR-AUC 0.004, 11s elapsed
+refit 3/8 cutoff 2019-06-26: 212 train origins, 7 epochs, best val PR-AUC 0.010, 14s elapsed
+refit 4/8 cutoff 2019-09-30: 217 train origins, 12 epochs, best val PR-AUC 0.219, 19s elapsed
+refit 5/8 cutoff 2020-01-01: 222 train origins, 12 epochs, best val PR-AUC 0.501, 25s elapsed
+refit 6/8 cutoff 2020-04-06: 226 train origins, 10 epochs, best val PR-AUC 0.503, 30s elapsed
+refit 7/8 cutoff 2020-07-11: 231 train origins, 10 epochs, best val PR-AUC 0.467, 34s elapsed
+refit 8/8 cutoff 2020-10-15: 236 train origins, 7 epochs, best val PR-AUC 0.363, 37s elapsed
+[breeding h=28] B3 per-cell LSTM [sight_month] PR-AUC 0.231 [0.133,0.354] prev 0.174 lift 1.33 rec@10% 0.122 tol-rec@10% 0.264 brier 0.173
+[breeding h=42] B3 per-cell LSTM [sight_month] PR-AUC 0.226 [0.126,0.352] prev 0.173 lift 1.31 rec@10% 0.101 tol-rec@10% 0.223 brier 0.177
+[breeding h=56] B3 per-cell LSTM [sight_month] PR-AUC 0.195 [0.110,0.299] prev 0.172 lift 1.13 rec@10% 0.078 tol-rec@10% 0.164 brier 0.179
+done

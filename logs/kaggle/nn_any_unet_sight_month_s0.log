@@ -1,0 +1,13 @@
+U small U-Net [sight_month] target=any: 8 refits at 2018-12-19..2020-10-15 on cuda
+refit 1/8 cutoff 2018-12-19: 202 train origins, 7 epochs, best val PR-AUC 0.100, 6s elapsed
+refit 2/8 cutoff 2019-03-22: 207 train origins, 8 epochs, best val PR-AUC 0.099, 10s elapsed
+refit 3/8 cutoff 2019-06-26: 212 train origins, 8 epochs, best val PR-AUC 0.086, 15s elapsed
+refit 4/8 cutoff 2019-09-30: 217 train origins, 10 epochs, best val PR-AUC 0.455, 20s elapsed
+refit 5/8 cutoff 2020-01-01: 222 train origins, 8 epochs, best val PR-AUC 0.811, 24s elapsed
+refit 6/8 cutoff 2020-04-06: 226 train origins, 7 epochs, best val PR-AUC 0.795, 29s elapsed
+refit 7/8 cutoff 2020-07-11: 231 train origins, 12 epochs, best val PR-AUC 0.735, 35s elapsed
+refit 8/8 cutoff 2020-10-15: 236 train origins, 11 epochs, best val PR-AUC 0.518, 42s elapsed
+[any h=28] U small U-Net [sight_month] PR-AUC 0.442 [0.289,0.627] prev 0.371 lift 1.19 rec@10% 0.143 tol-rec@10% 0.174 brier 0.433
+[any h=42] U small U-Net [sight_month] PR-AUC 0.430 [0.276,0.591] prev 0.367 lift 1.17 rec@10% 0.136 tol-rec@10% 0.160 brier 0.444
+[any h=56] U small U-Net [sight_month] PR-AUC 0.391 [0.248,0.554] prev 0.368 lift 1.06 rec@10% 0.121 tol-rec@10% 0.147 brier 0.456
+done

@@ -16,8 +16,11 @@ PR-AUC on known cells; chance level = prevalence. Higher is better. Persistence 
 | S2b LightGBM + sightings | 0.418 | 0.344 | 0.338 | single run |
 | M ConvLSTM | 0.352 | 0.371 | 0.388 | single run |
 | B3 per-cell LSTM | 0.413 | 0.404 | 0.410 | single run |
-| B3 per-cell LSTM [sight_month] | 0.430 | 0.391 | 0.389 | mean ± sd over 1 seed(s) |
+| B3 per-cell LSTM [sight_month] | 0.440 ± 0.040 | 0.413 ± 0.037 | 0.402 ± 0.028 | mean ± sd over 3 seed(s) |
+| G ConvGRU [sight_month] | 0.452 ± 0.025 | 0.453 ± 0.050 | 0.447 ± 0.049 | mean ± sd over 3 seed(s) |
 | M ConvLSTM [sight_month] | 0.445 ± 0.053 | 0.432 ± 0.060 | 0.428 ± 0.063 | mean ± sd over 3 seed(s) |
+| R persistence-residual ConvLSTM [sight_month_pers] | 0.526 ± 0.040 | 0.489 ± 0.024 | 0.457 ± 0.013 | mean ± sd over 3 seed(s) |
+| U small U-Net [sight_month] | 0.454 ± 0.035 | 0.448 ± 0.035 | 0.412 ± 0.019 | mean ± sd over 3 seed(s) |
 
 ## Target: breeding
 
@@ -33,7 +36,11 @@ PR-AUC on known cells; chance level = prevalence. Higher is better. Persistence 
 | S2b LightGBM + sightings | 0.178 | 0.129 | 0.122 | single run |
 | M ConvLSTM | 0.254 | 0.255 | 0.244 | single run |
 | B3 per-cell LSTM | 0.195 | 0.343 | 0.353 | single run |
-| B3 per-cell LSTM [sight_month] | 0.253 | 0.240 | 0.230 | mean ± sd over 1 seed(s) |
+| B3 per-cell LSTM [sight_month] | 0.246 ± 0.013 | 0.219 ± 0.025 | 0.212 ± 0.017 | mean ± sd over 3 seed(s) |
+| G ConvGRU [sight_month] | 0.319 ± 0.030 | 0.326 ± 0.021 | 0.308 ± 0.023 | mean ± sd over 3 seed(s) |
+| M ConvLSTM [sight_month] | 0.278 ± 0.060 | 0.261 ± 0.070 | 0.263 ± 0.108 | mean ± sd over 3 seed(s) |
+| R persistence-residual ConvLSTM [sight_month_pers] | 0.430 ± 0.053 | 0.362 ± 0.035 | 0.324 ± 0.052 | mean ± sd over 3 seed(s) |
+| U small U-Net [sight_month] | 0.244 ± 0.008 | 0.243 ± 0.014 | 0.235 ± 0.018 | mean ± sd over 3 seed(s) |
 
 Notes: the three-seed runs use 'sight_month' inputs (6 anomaly channels + 3 recent-sightings channels + sin/cos month).
 Bootstrap intervals for single runs are in output/rolling_nn_*.csv (columns pr_auc_lo, pr_auc_hi); they overlap persistence.
