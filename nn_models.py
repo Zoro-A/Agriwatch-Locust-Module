@@ -66,14 +66,14 @@ class ConvLSTMCell(nn.Module):
 
 
 class ConvLSTMNet(nn.Module):
-    """2 ConvLSTM layers (32, 64 channels, 3x3) and three 1x1 heads -> logits (B, 3, H, W)."""
+    """ConvLSTM layers (default 2: 32, 64 channels, 3x3) and three 1x1 heads -> logits (B, 3, H, W)."""
 
     def __init__(self, c_in: int = IN_CH, hidden=(32, 64), dropout: float = 0.0):
         super().__init__()
-        self.cells = nn.ModuleList([ConvLSTMCell(c_in, hidden[0]), ConvLSTMCell(hidden[0], hidden[1])])
-        self.hidden = hidden
+        self.cells = nn.ModuleList([ConvLSTMCell(a, b) for a, b in zip((c_in,) + tuple(hidden[:-1]), hidden)])
+        self.hidden = tuple(hidden)
         self.drop = nn.Dropout2d(dropout)
-        self.head = nn.Conv2d(hidden[1], NH, 1)
+        self.head = nn.Conv2d(hidden[-1], NH, 1)
 
     def forward(self, x):                      # x: (B, T, C, H, W)
         B, T, _, H, W = x.shape
@@ -100,14 +100,14 @@ class ConvGRUCell(nn.Module):
 
 
 class ConvGRUNet(nn.Module):
-    """2 ConvGRU layers (32, 64 channels, 3x3) and three 1x1 heads -> logits (B, 3, H, W)."""
+    """ConvGRU layers (default 2: 32, 64 channels, 3x3) and three 1x1 heads -> logits (B, 3, H, W)."""
 
     def __init__(self, c_in: int = IN_CH, hidden=(32, 64), dropout: float = 0.0):
         super().__init__()
-        self.cells = nn.ModuleList([ConvGRUCell(c_in, hidden[0]), ConvGRUCell(hidden[0], hidden[1])])
-        self.hidden = hidden
+        self.cells = nn.ModuleList([ConvGRUCell(a, b) for a, b in zip((c_in,) + tuple(hidden[:-1]), hidden)])
+        self.hidden = tuple(hidden)
         self.drop = nn.Dropout2d(dropout)
-        self.head = nn.Conv2d(hidden[1], NH, 1)
+        self.head = nn.Conv2d(hidden[-1], NH, 1)
 
     def forward(self, x):                      # x: (B, T, C, H, W)
         B, T, _, H, W = x.shape
@@ -228,6 +228,19 @@ def masked_bce(logits, Y, M, pos_weight):
     return loss / M.sum().clamp(min=1)
 
 
+def masked_focal(logits, Y, M, pos_weight, gamma: float = 2.0):
+    """masked_bce with each known cell scaled by (1 - p_t)^gamma (Lin et al. 2017); gamma = 0 gives masked_bce."""
+    bce = F.binary_cross_entropy_with_logits(logits, Y, reduction="none")
+    p = torch.sigmoid(logits)
+    pt = p * Y + (1 - p) * (1 - Y)
+    w = M * (1 + (pos_weight - 1) * Y) * (1 - pt) ** gamma
+    return (w * bce).sum() / M.sum().clamp(min=1)
+
+
+LOSSES = {"bce": masked_bce, "focal": masked_focal}
+SIZED = ("convlstm", "convgru", "resconvlstm")      # kinds whose recurrent widths/depth can be set
+
+
 def _val_score(P: np.ndarray, Y: np.ndarray, M: np.ndarray) -> float:
     scores = []
     for j in range(NH):
@@ -244,18 +257,22 @@ class NeuralRisk:
     def __init__(self, kind: str = "convlstm", epochs: int = 30, patience: int = 6, lr: float = 2e-3,
                  weight_decay: float = 1e-4, batch: int = 8, val_frac: float = 0.2, seed: int = 0,
                  dropout: float = 0.1, max_pos_weight: float = 10.0, verbose: bool = False,
-                 variant: str = "env", device: str = None):
+                 variant: str = "env", device: str = None, hidden=None, loss: str = "bce"):
         self.kind, self.epochs, self.patience, self.lr = kind, epochs, patience, lr
         self.wd, self.batch, self.val_frac, self.seed = weight_decay, batch, val_frac, seed
         self.dropout, self.max_pw, self.verbose = dropout, max_pos_weight, verbose
         self.variant = variant
         self.device = pick_device(device)
+        self.hidden, self.loss = (tuple(hidden) if hidden else None), loss
         self.net = None
         self.log: List[str] = []
 
     def _new(self):
         torch.manual_seed(self.seed)
-        return KINDS[self.kind](c_in=VARIANTS[self.variant], dropout=self.dropout)
+        kw = dict(c_in=VARIANTS[self.variant], dropout=self.dropout)
+        if self.hidden and self.kind in SIZED:
+            kw["hidden"] = self.hidden
+        return KINDS[self.kind](**kw)
 
     def fit(self, D: OriginData, cutoff: date, warm: "NeuralRisk" = None):
         S = D.S
@@ -290,7 +307,7 @@ class NeuralRisk:
             for b in range(0, len(perm), self.batch):
                 ix = perm[b:b + self.batch]
                 opt.zero_grad()
-                loss = masked_bce(net(Xtr[ix]), Ytr[ix], Mtr[ix], pw)
+                loss = LOSSES[self.loss](net(Xtr[ix]), Ytr[ix], Mtr[ix], pw)
                 loss.backward()
                 nn.utils.clip_grad_norm_(net.parameters(), 1.0)
                 opt.step()

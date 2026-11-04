@@ -55,3 +55,41 @@ negative sampling (the N2/N3 ablations stay a separate, explicitly reported item
 
 ## Deviations
 (none yet)
+
+---
+
+# Wave C: hyperparameter tuning on a development period (added 4 Nov 2026, before any Wave C run)
+
+**Context, disclosed:** Waves A and B are finished (results in `docs/RESULTS_FINAL.md`, they stand as reported). No model
+beat persistence under the rule; R was the best. Wave C asks whether better settings help. R is included **because** it did
+best in Wave B on the 2019–2020 test, so Wave C's test result for R is not fully independent of that test; the report says so.
+
+## C.1 Development period (the 2019–2020 test is not used for any choice)
+Rolling origin exactly as in section 3, but the forecast origins are those whose target windows lie in
+**2015-01-01 .. 2016-12-31** (any-stage target only; 2015–2016 holds ~750 positive cells, 2017–2018 only 40). Refits every
+6 origins, training labels from 2008 that had ended by each cut-off, so no 2017+ label is ever used. The breeding target has
+almost no positives before 2019 and is not tuned.
+
+## C.2 Search grid (32 configurations per model, every one run, 2 seeds: 0 and 1)
+Models: R (persistence-residual ConvLSTM), M (ConvLSTM), G (ConvGRU). U is not tuned (worst in Wave B).
+| Factor | Levels | Id |
+|---|---|---|
+| Width | hidden (32, 64) / (64, 128) | `s` / `w` |
+| Depth | 2 layers / 3 layers (last width repeated: (32, 64, 64), (64, 128, 128)) | `2` / `3` |
+| Training length | 30 epochs first refit, 12 later, patience 6 / 60, 24, patience 10 | `short` / `long` |
+| Learning rate | 2e-3 / 5e-4 | `hi` / `lo` |
+| Loss | masked positive-weighted BCE / the same with a focal factor (1 − p_t)^2 (Lin et al. 2017) | `bce` / `focal` |
+Config id: `{width}{depth}-{length}-{lr}-{loss}`; `s2-short-hi-bce` is exactly the Wave B setting (an in-grid control).
+Everything else as in section 3.
+
+## C.3 Selection rule (fixed now)
+Dev score of a configuration = PR-AUC pooled over the dev origins, averaged over the three horizons, then over the two seeds.
+For each model the configuration with the highest dev score is chosen; if another is within 0.001 of it, the one with fewer
+parameters wins. The choice is written to `output/tune/frozen.json` and `docs/WAVE_C_SELECTION.md` and committed **before**
+the tuned models are run on 2019–2020.
+
+## C.4 Final test (run once)
+Each chosen configuration (R*, M*, G*) is trained with seeds 0–4 on the any-stage target with the section 3 rolling protocol
+(2019–2020, 45 origins per horizon) and scored with the section 4 rule, using the 5-seed ensemble. The Holm family grows
+to every model the rule is applied to: M, G, U, R, M*, G*, R* × 3 horizons = 21 comparisons. Wave C is reported next to
+Wave B, never instead of it.

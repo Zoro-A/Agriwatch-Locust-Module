@@ -38,6 +38,17 @@ Unzip `agriwatch_results.zip` into the `locust` folder (it holds `output/rolling
 .venv\Scripts\python.exe compare_models.py         # applies the pre-registered rule -> docs/RESULTS_FINAL.md
 ```
 
+## Wave C (tuning, docs/PREREGISTRATION.md section C)
+1. `make_bundle.py --user ... --wave C1`, upload a new dataset version, push the kernel: 192 short runs on the
+   2015-2016 development period, written to `output/tune/`.
+2. Bring the results back, then `python select_configs.py` (refuses until all 192 exist) -> `output/tune/frozen.json`
+   and `docs/WAVE_C_SELECTION.md`. **Commit both before step 3.**
+3. `make_bundle.py --user ... --wave C2` (the bundle now carries frozen.json), new dataset version, push: the chosen
+   configuration of each model, seeds 0-4, on the 2019-2020 test. Then `python compare_models.py`.
+
+Dataset updates: `kaggle datasets version -p . -m "message"` run from inside `kaggle/dist/dataset` (the Windows CLI
+mishandles relative paths with slashes); push the kernel from inside `kaggle/dist/kernel` with `-p .`.
+
 ## If the session stops early
 Make a new version of the notebook with the previous `agriwatch_results.zip` added as an extra input. Finished runs are
 skipped and interrupted runs resume from their checkpoints. `AGRI_WAVE=A` or `B` (environment variable) limits the waves.

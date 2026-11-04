@@ -88,3 +88,50 @@ def test_device_selection_and_override(monkeypatch):
     assert N.NeuralRisk(device="cpu").device.type == "cpu"
     monkeypatch.setenv("AGRI_DEVICE", "cpu")
     assert N.pick_device().type == "cpu"
+
+
+# ---- Wave C (tuning on 2015-2016)
+def test_default_settings_still_match_wave_b_models():
+    import tuning as T
+    st = T.settings(T.DEFAULT)
+    assert st == dict(hidden=(32, 64), epochs_first=30, epochs_next=12, patience=6, lr=2e-3, loss="bce")
+    assert N.n_params(N.ConvLSTMNet(c_in=6, hidden=st["hidden"])) == 265_539
+
+
+@pytest.mark.parametrize("kind", ["convlstm", "convgru", "resconvlstm"])
+@pytest.mark.parametrize("cfg", ["s3-short-hi-bce", "w2-long-lo-focal", "w3-long-lo-focal"])
+def test_tuned_models_build_and_run(kind, cfg):
+    import tuning as T
+    m = N.NeuralRisk(kind, variant=T.variant_of(kind), device="cpu", hidden=T.settings(cfg)["hidden"])._new().eval()
+    x = torch.rand(1, C.SEQ_LEN, N.VARIANTS[T.variant_of(kind)], C.N_ROWS, C.N_COLS)
+    assert m(x).shape == (1, 3, C.N_ROWS, C.N_COLS)
+    depth = int(cfg[1])
+    cells = m.body.cells if kind == "resconvlstm" else m.cells
+    assert len(cells) == depth
+
+
+def test_focal_loss_reduces_to_bce_and_downweights_easy_cells():
+    z = torch.randn(1, 3, 5, 5); Y = (torch.rand(1, 3, 5, 5) > .5).float(); M = torch.ones_like(Y)
+    assert torch.isclose(N.masked_focal(z, Y, M, 3.0, gamma=0.0), N.masked_bce(z, Y, M, 3.0))
+    assert N.masked_focal(z, Y, M, 3.0) < N.masked_bce(z, Y, M, 3.0)
+
+
+def test_dev_period_never_reaches_the_test_years():
+    from dataset import Samples
+    import rolling as R, tuning as T
+    S = Samples("any", include_all=True)
+    for j in range(3):
+        ev = R.eval_indices(S, j, T.DEV_START, T.DEV_END)
+        assert len(ev) > 30
+        assert all(T.DEV_START <= S.tw_start[k] and S.tw_end[k].year <= 2017 for k in ev)
+        last_cut = S.origin_date[ev[-1]]
+        assert all(S.tw_end[k] <= last_cut for k in R.train_indices(S, j, last_cut))   # labels end by the cut-off
+        assert last_cut.year <= 2016
+
+
+def test_run_tags_keep_old_names_and_separate_dev():
+    import tuning as T
+    assert T.run_tag("any", "convlstm", "sight_month", 1) == "any_convlstm_sight_month_s1"
+    assert T.run_tag("any", "convlstm", "env", 0) == "any_convlstm"
+    assert T.run_tag("any", "convgru", "sight_month", 0, "dev", "w3-long-lo-focal") == "dev_any_convgru_sight_month_w3-long-lo-focal_s0"
+    assert T.out_dir("dev") == "output/tune" and T.out_dir("test") == "output"

@@ -17,7 +17,7 @@ together, what the results are, and which mistakes to avoid. Last updated 3 Nov 
 ```
 python3 -m venv .venv && source .venv/bin/activate        # Windows: python -m venv .venv ; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt                           # numpy pandas pytest scikit-learn lightgbm torch matplotlib
-python -m pytest -q tests                                 # expect 72 passed (~20 s)
+python -m pytest -q tests                                 # expect 85 passed (~40 s)
 python3 prototype/app.py                                  # interactive prototype at http://127.0.0.1:8000
 ```
 Python 3.11/3.12. CPU only is fine (the ConvLSTM has 265,539 parameters; one multi-refit run takes ~25 min on 2 cores).
@@ -39,7 +39,9 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 | `run_baselines.py` | Baselines fitted on TRAIN, scored on VAL (development only) |
 | `run_rolling.py` | Rolling-origin evaluation of all baselines → `output/rolling_{target}.csv` |
 | `run_rolling_nn.py` | Rolling-origin run of any neural kind (convlstm, celllstm, convgru, unet, resconvlstm; checkpoint + resume) |
-| `run_jobs.py` | The 25 pre-registered jobs (Wave A + B): `--list`, `--smoke`, runs locally or on every GPU in parallel |
+| `run_jobs.py` | Pre-registered jobs, waves A, B, C1 (dev tuning grid, 192 runs), C2 (frozen configs, 5 seeds, test): `--list`, `--smoke`, runs locally or on every GPU in parallel |
+| `tuning.py` | Wave C: development period 2015–2016, the 32-config grid (width, depth, schedule, lr, loss), run naming, `frozen()` |
+| `select_configs.py` | Wave C selection from the dev runs only → `output/tune/frozen.json`, `docs/WAVE_C_SELECTION.md` |
 | `compare_models.py` | Applies the pre-registered decision rule (seed ensemble, paired bootstrap, Holm) → `docs/RESULTS_FINAL.md` |
 | `kaggle/` | `make_bundle.py` (dataset + kernel upload), `kaggle_entry.py` (runs the jobs on T4 x2), `README.md` (steps) |
 | `run_queue.sh` | Resumable queue of the sight_month seed runs (skips finished CSVs) |
@@ -47,7 +49,7 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 | `prototype/` | `app.py` (web app), `forecast_demo.py` (static dashboard), `export_model.py`, `model/*.pt`, `dashboard.html`, README |
 | `gee/extract_inputs.js` | Earth Engine extraction script (already run; outputs are in `data/inputs`) |
 | `queries.txt` | The BigQuery SQL used to pull the FAO catalogue |
-| `tests/` | 72 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
+| `tests/` | 85 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
 | `docs/` | `PREREGISTRATION.md` (next models, fixed settings, decision rule), `RESULTS.md`, `RESULTS_FINAL.md`, the revised report PDF |
 | `output/`, `logs/` | Generated arrays, result CSVs, per-run logs |
 
@@ -106,10 +108,23 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 Conclusion to state plainly: **the ConvLSTM does not beat persistence** (it ties at 56 d); bootstrap intervals are wide (~0.3–0.65) and
 overlap. The only apparent neural win (per-cell LSTM, breeding target, 56 d) is not claimable. Full tables: `docs/RESULTS.md`,
 `output/rolling_all_models.csv`, `output/rolling_nn_*.csv`.
-**Not run yet (pre-registered 3 Nov 2026, `docs/PREREGISTRATION.md`):** Wave A = breeding-target ConvLSTM seeds 0–2 and per-cell
-LSTM seeds 1–2; Wave B = ConvGRU, small U-Net and persistence-residual ConvLSTM, 3 seeds × 2 targets. Run with `run_jobs.py`
-(heavy: use Kaggle T4 x2, see `kaggle/README.md`), then `compare_models.py`. The 3-seed ConvLSTM ensemble (mean of the seeds'
-maps) scores 0.485 / 0.458 / 0.439, still not significantly above persistence.
+**Pre-registered follow-up (3 Nov 2026, `docs/PREREGISTRATION.md`, run on Kaggle T4 x2, all 25 runs done).** Seed mean ± sd /
+3-seed ensemble, any stage, PR-AUC at 28 / 42 / 56 d (persistence 0.526 / 0.470 / 0.430):
+| Model | Seed mean ± sd | Seed ensemble |
+|---|---|---|
+| R persistence-residual ConvLSTM | 0.526 ± 0.040 / 0.489 ± 0.024 / 0.457 ± 0.013 | 0.571 / 0.540 / 0.506 |
+| G ConvGRU | 0.452 / 0.453 / 0.447 | 0.492 / 0.480 / 0.470 |
+| M ConvLSTM | 0.445 / 0.432 / 0.428 | 0.485 / 0.458 / 0.439 |
+| U small U-Net | 0.454 / 0.448 / 0.412 | 0.423 / 0.415 / 0.399 |
+| B3 per-cell LSTM [sight_month] | 0.440 / 0.413 / 0.402 | 0.449 / 0.418 / 0.406 |
+**Under the pre-registered rule no model beats persistence** (Holm-corrected paired bootstrap, 12 comparisons). R is the best
+model and the only one above persistence at every horizon (ensemble Δ +0.045 / +0.069 / +0.077; uncorrected 95% CIs exclude 0
+at 42 and 56 d) with the best Brier and top-10% recall, but Holm p = 0.71 / 0.088 / 0.084, so it is reported as promising,
+not as a win. Say exactly that. Breeding target (descriptive): R leads too. Full table: `docs/RESULTS_FINAL.md`.
+Mid-term M seeds ran on CPU, the new runs on GPU (not bit-identical; noted in the pre-registration).
+**Wave C (pre-registered 4 Nov 2026, section C):** R, M and G are tuned on the 2015–2016 development period only
+(32 configs × 2 seeds each; 2017–2018 has too few positives, breeding is not tuned), the best config per model is frozen
+and committed, then run once on 2019–2020 with 5 seeds; the Holm family becomes 21. Never pick settings by test scores.
 
 ## 8. Prototype (`prototype/`)
 - `python3 prototype/app.py [--port 8000]`: pick an origin; **live** runs `prototype/model/convlstm_any_sight_month.pt` (seed 1, the
@@ -138,7 +153,7 @@ Outputs: `output/rolling_nn_{target}_{kind}[_{variant}_s{seed}].csv|.log|_by_per
 - **Never leak the future.** Anything fitted (climatology, scalers, models, thresholds) may use only data/labels available at the cut-off.
   Keep the no-future-label tests green. Hyperparameters are fixed in advance; do not tune on rolling results.
 - Keep `config.py` the single source of truth. Add new experiments as new variants/flags, not by editing old results.
-- Add a variant or model → add a test in `tests/`; keep the suite green (72 tests). New models after 3 Nov 2026 must be
+- Add a variant or model → add a test in `tests/`; keep the suite green (85 tests). New models after 3 Nov 2026 must be
   added to `docs/PREREGISTRATION.md` (or its Deviations section) before they are run.
 - Cloud/sandbox note: long runs can be killed by container restarts. Use the checkpoint/resume path and relaunch `run_queue.sh`.
   Do not use `pkill -f <script name>` from a tool call (it kills your own shell); use `pkill -x` or the PID.

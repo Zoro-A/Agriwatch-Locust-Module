@@ -4,29 +4,34 @@ python compare_models.py
 
 For every neural model with stored rolling-origin forecasts: PR-AUC per seed (mean, sd), the seed ensemble (mean of the
 seeds' risk maps), and a paired block bootstrap of the ensemble against persistence (1,000 resamples of forecast
-origins, seed 0). On the any-stage target, p-values are Holm-corrected over the decision family (M, G, U, R x 3
-horizons) and the decision rule is applied. The breeding target is descriptive only.
+origins, seed 0). On the any-stage target, p-values are Holm-corrected over the decision family and the decision rule
+is applied: M, G, U, R x 3 horizons (Wave B), plus the Wave C tuned models M*, G*, R* once their 5-seed test runs exist
+(21 comparisons). The breeding target is descriptive only.
 """
 import glob, os, re, sys
 import numpy as np
 import config as C, metrics as Mx, rolling as R
 from dataset import Samples
 from baselines import Persistence
+import tuning as T
 
-MODELS = [  # code, label, kind, variant; the first four form the decision family
-    ("M", "ConvLSTM", "convlstm", "sight_month"),
-    ("G", "ConvGRU", "convgru", "sight_month"),
-    ("U", "Small U-Net", "unet", "sight_month"),
-    ("R", "Persistence-residual ConvLSTM", "resconvlstm", "sight_month_pers"),
-    ("B3", "Per-cell LSTM", "celllstm", "sight_month"),
-]
-FAMILY = {"M", "G", "U", "R"}
+MODELS = [  # code, label, kind, variant, config (None = Wave B settings)
+    ("M", "ConvLSTM", "convlstm", "sight_month", None),
+    ("G", "ConvGRU", "convgru", "sight_month", None),
+    ("U", "Small U-Net", "unet", "sight_month", None),
+    ("R", "Persistence-residual ConvLSTM", "resconvlstm", "sight_month_pers", None),
+    ("B3", "Per-cell LSTM", "celllstm", "sight_month", None),
+] + [(code + "*", f"{label} tuned `{T.frozen()[kind]}`", kind, T.variant_of(kind), T.frozen()[kind])
+     for code, label, kind in (("R", "Persistence-residual ConvLSTM", "resconvlstm"), ("M", "ConvLSTM", "convlstm"),
+                               ("G", "ConvGRU", "convgru")) if kind in T.frozen()]
+FAMILY = {"M", "G", "U", "R", "M*", "G*", "R*"}
 N_BOOT = 1000
 
 
-def load_seeds(target, kind, variant):
+def load_seeds(target, kind, variant, cfg=None):
     out = {}
-    for f in sorted(glob.glob(f"output/rolling_nn_preds_{target}_{kind}_{variant}_s[0-9].npz")):
+    mid = f"{variant}_{cfg}" if cfg else variant
+    for f in sorted(glob.glob(f"output/rolling_nn_preds_{target}_{kind}_{mid}_s[0-9].npz")):
         d = np.load(f)
         out[int(re.search(r"_s(\d+)\.npz$", f).group(1))] = {h: d[next(k for k in d.files if k.endswith(f"|{h}"))]
                                                             for h in C.HORIZONS}
@@ -43,8 +48,8 @@ def evaluate(target):
         rows.append(dict(code="P", label="Persistence rule", h=h, n=1, mean=Mx.pr_auc(pers, Y, M), sd=0.0,
                          ens=Mx.pr_auc(pers, Y, M), prev=Mx.prevalence(Y, M),
                          rec10=Mx.recall_at_alert_area(pers, Y, M, 10), brier=Mx.brier(pers, Y, M)))
-        for code, label, kind, variant in MODELS:
-            seeds = load_seeds(target, kind, variant)
+        for code, label, kind, variant, cfg in MODELS:
+            seeds = load_seeds(target, kind, variant, cfg)
             if not seeds:
                 continue
             vals = [Mx.pr_auc(p[h], Y, M) for p in seeds.values()]
@@ -58,7 +63,7 @@ def evaluate(target):
 
 
 def decide(rows):
-    fam = [r for r in rows if r["code"] in FAMILY and r["n"] == 3]
+    fam = [r for r in rows if r["code"] in FAMILY and r["n"] >= 3]
     for r, adj in zip(fam, Mx.holm([r["p"] for r in fam]) if fam else []):
         r["p_holm"] = float(adj)
     pers = {r["h"]: r["mean"] for r in rows if r["code"] == "P"}
@@ -96,17 +101,17 @@ def main():
         rows = evaluate(target)
         if target == "any":
             n = decide(rows)
-            missing = [c for c, *_ in MODELS if c in FAMILY and not any(r["code"] == c and r["n"] == 3 for r in rows)]
+            missing = [c for c, *_ in MODELS if c in FAMILY and not any(r["code"] == c and r["n"] >= 3 for r in rows)]
             L += ["## Any life stage (primary, decision rule applied)", ""]
             if missing:
                 L += [f"**Provisional:** models without 3 seeds yet: {', '.join(missing)}. Holm is applied over the "
-                      f"{n} complete comparisons available now; the final table uses all 12.", ""]
+                      f"{n} complete comparisons available now.", ""]
             L += table(rows, True) + [""]
             verdict = []
             for c, label, *_ in MODELS:
                 if c not in FAMILY:
                     continue
-                rs = [r for r in rows if r["code"] == c and r["n"] == 3]
+                rs = [r for r in rows if r["code"] == c and r["n"] >= 3]
                 if rs:
                     k = sum(r.get("beats", False) for r in rs)
                     verdict.append(f"- **{c} {label}:** beats persistence at {k} of 3 horizons, so "

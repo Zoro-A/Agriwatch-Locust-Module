@@ -32,7 +32,7 @@ def unpack():
 
 def pack():
     with zipfile.ZipFile(RESULTS, "w", zipfile.ZIP_DEFLATED) as z:
-        for pat in ("output/rolling_nn_*", "output/ckpt_*.pkl", "logs/*.log", "kaggle_env.txt"):
+        for pat in ("output/rolling_nn_*", "output/ckpt_*.pkl", "output/tune/*", "logs/*.log", "kaggle_env.txt"):
             for f in glob.glob(os.path.join(WORK, pat)):
                 z.write(f, os.path.relpath(f, WORK))
 
