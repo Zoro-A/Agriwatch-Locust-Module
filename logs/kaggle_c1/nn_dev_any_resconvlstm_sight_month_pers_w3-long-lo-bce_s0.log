@@ -1,0 +1,13 @@
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce} target=any period=dev: 8 refits at 2014-12-19..2016-10-15 on cuda
+refit 1/8 cutoff 2014-12-19: 129 train origins, 11 epochs, best val PR-AUC 0.214, 75s elapsed
+refit 2/8 cutoff 2015-03-22: 134 train origins, 17 epochs, best val PR-AUC 0.239, 191s elapsed
+refit 3/8 cutoff 2015-06-26: 138 train origins, 15 epochs, best val PR-AUC 0.253, 296s elapsed
+refit 4/8 cutoff 2015-09-30: 143 train origins, 16 epochs, best val PR-AUC 0.435, 410s elapsed
+refit 5/8 cutoff 2016-01-01: 148 train origins, 12 epochs, best val PR-AUC 0.402, 500s elapsed
+refit 6/8 cutoff 2016-04-06: 153 train origins, 12 epochs, best val PR-AUC 0.442, 593s elapsed
+refit 7/8 cutoff 2016-07-11: 158 train origins, 12 epochs, best val PR-AUC 0.371, 688s elapsed
+refit 8/8 cutoff 2016-10-15: 162 train origins, 14 epochs, best val PR-AUC 0.293, 787s elapsed
+[any h=28] R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce} PR-AUC 0.287 [nan,nan] prev 0.232 lift 1.24 rec@10% 0.140 tol-rec@10% 0.231 brier 0.243
+[any h=42] R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce} PR-AUC 0.242 [nan,nan] prev 0.230 lift 1.05 rec@10% 0.102 tol-rec@10% 0.144 brier 0.256
+[any h=56] R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce} PR-AUC 0.239 [nan,nan] prev 0.225 lift 1.06 rec@10% 0.082 tol-rec@10% 0.137 brier 0.247
+done

@@ -1,0 +1,13 @@
+G ConvGRU [sight_month] {w3-short-hi-bce} target=any period=dev: 8 refits at 2014-12-19..2016-10-15 on cuda
+refit 1/8 cutoff 2014-12-19: 129 train origins, 16 epochs, best val PR-AUC 0.129, 99s elapsed
+refit 2/8 cutoff 2015-03-22: 134 train origins, 7 epochs, best val PR-AUC 0.117, 144s elapsed
+refit 3/8 cutoff 2015-06-26: 138 train origins, 8 epochs, best val PR-AUC 0.137, 197s elapsed
+refit 4/8 cutoff 2015-09-30: 143 train origins, 11 epochs, best val PR-AUC 0.449, 270s elapsed
+refit 5/8 cutoff 2016-01-01: 148 train origins, 7 epochs, best val PR-AUC 0.340, 320s elapsed
+refit 6/8 cutoff 2016-04-06: 153 train origins, 8 epochs, best val PR-AUC 0.398, 378s elapsed
+refit 7/8 cutoff 2016-07-11: 158 train origins, 7 epochs, best val PR-AUC 0.403, 430s elapsed
+refit 8/8 cutoff 2016-10-15: 162 train origins, 8 epochs, best val PR-AUC 0.247, 482s elapsed
+[any h=28] G ConvGRU [sight_month] {w3-short-hi-bce} PR-AUC 0.360 [nan,nan] prev 0.232 lift 1.55 rec@10% 0.178 tol-rec@10% 0.270 brier 0.200
+[any h=42] G ConvGRU [sight_month] {w3-short-hi-bce} PR-AUC 0.261 [nan,nan] prev 0.230 lift 1.14 rec@10% 0.087 tol-rec@10% 0.123 brier 0.230
+[any h=56] G ConvGRU [sight_month] {w3-short-hi-bce} PR-AUC 0.258 [nan,nan] prev 0.225 lift 1.15 rec@10% 0.117 tol-rec@10% 0.155 brier 0.227
+done

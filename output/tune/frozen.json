@@ -1,0 +1,5 @@
+{
+  "resconvlstm": "w2-short-lo-bce",
+  "convlstm": "w2-long-lo-focal",
+  "convgru": "w2-short-lo-focal"
+}
