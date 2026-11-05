@@ -18,8 +18,11 @@ PR-AUC on known cells; chance level = prevalence. Higher is better. Persistence 
 | B3 per-cell LSTM | 0.413 | 0.404 | 0.410 | single run |
 | B3 per-cell LSTM [sight_month] | 0.440 ± 0.040 | 0.413 ± 0.037 | 0.402 ± 0.028 | mean ± sd over 3 seed(s) |
 | G ConvGRU [sight_month] | 0.452 ± 0.025 | 0.453 ± 0.050 | 0.447 ± 0.049 | mean ± sd over 3 seed(s) |
+| G ConvGRU [sight_month] {w2-short-lo-focal} | 0.461 ± 0.024 | 0.442 ± 0.021 | 0.447 ± 0.025 | mean ± sd over 5 seed(s) |
 | M ConvLSTM [sight_month] | 0.445 ± 0.053 | 0.432 ± 0.060 | 0.428 ± 0.063 | mean ± sd over 3 seed(s) |
+| M ConvLSTM [sight_month] {w2-long-lo-focal} | 0.421 ± 0.039 | 0.436 ± 0.041 | 0.450 ± 0.036 | mean ± sd over 5 seed(s) |
 | R persistence-residual ConvLSTM [sight_month_pers] | 0.526 ± 0.040 | 0.489 ± 0.024 | 0.457 ± 0.013 | mean ± sd over 3 seed(s) |
+| R persistence-residual ConvLSTM [sight_month_pers] {w2-short-lo-bce} | 0.545 ± 0.043 | 0.515 ± 0.037 | 0.499 ± 0.037 | mean ± sd over 5 seed(s) |
 | U small U-Net [sight_month] | 0.454 ± 0.035 | 0.448 ± 0.035 | 0.412 ± 0.019 | mean ± sd over 3 seed(s) |
 
 ## Target: breeding

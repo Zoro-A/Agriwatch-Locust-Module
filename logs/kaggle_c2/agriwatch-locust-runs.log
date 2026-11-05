@@ -1,0 +1,65 @@
+[{"stream_name":"stdout","time":16.755111662,"data":"environment: 3.13.16 2.11.0+cu130 ['Tesla T4', 'Tesla T4']\n"}
+,{"stream_name":"stdout","time":16.755190252,"data":"\n"}
+,{"stream_name":"stdout","time":21.711996316,"data":"device: cuda | torch 2.11.0+cu130 | GPUs: ['Tesla T4', 'Tesla T4']\n"}
+,{"stream_name":"stdout","time":34.902403821,"data":"  convlstm        6.6s/epoch  val PR-AUC 0.021\n"}
+,{"stream_name":"stdout","time":35.712188665,"data":"  celllstm        0.4s/epoch  val PR-AUC 0.022\n"}
+,{"stream_name":"stdout","time":38.199782664,"data":"  convgru         1.2s/epoch  val PR-AUC 0.043\n"}
+,{"stream_name":"stdout","time":39.090803713,"data":"  unet            0.4s/epoch  val PR-AUC 0.068\n"}
+,{"stream_name":"stdout","time":46.816560425,"data":"  resconvlstm     3.9s/epoch  val PR-AUC 0.056\n"}
+,{"stream_name":"stdout","time":55.619096121,"data":"  largest grid config (w3, focal)    4.4s/epoch\n"}
+,{"stream_name":"stdout","time":60.784588544,"data":"15 jobs to run on 4 slot(s) (2 GPU(s))\n"}
+,{"stream_name":"stdout","time":60.785591632,"data":"[      0s] start any_resconvlstm_sight_month_pers_w2-short-lo-bce_s0 on GPU 0\n"}
+,{"stream_name":"stdout","time":60.786343053,"data":"[      0s] start any_resconvlstm_sight_month_pers_w2-short-lo-bce_s1 on GPU 0\n"}
+,{"stream_name":"stdout","time":60.787242812,"data":"[      0s] start any_resconvlstm_sight_month_pers_w2-short-lo-bce_s2 on GPU 1\n"}
+,{"stream_name":"stdout","time":60.788075479,"data":"[      0s] start any_resconvlstm_sight_month_pers_w2-short-lo-bce_s3 on GPU 1\n"}
+,{"stream_name":"stdout","time":520.807780684,"data":"[    460s] ok any_resconvlstm_sight_month_pers_w2-short-lo-bce_s1 in 7.7 min\n"}
+,{"stream_name":"stdout","time":525.812627516,"data":"[    465s] start any_resconvlstm_sight_month_pers_w2-short-lo-bce_s4 on GPU 0\n"}
+,{"stream_name":"stdout","time":570.812015119,"data":"[    510s] ok any_resconvlstm_sight_month_pers_w2-short-lo-bce_s3 in 8.5 min\n"}
+,{"stream_name":"stdout","time":575.813130597,"data":"[    515s] start any_convlstm_sight_month_w2-long-lo-focal_s0 on GPU 1\n"}
+,{"stream_name":"stdout","time":575.813250248,"data":"[    515s] ok any_resconvlstm_sight_month_pers_w2-short-lo-bce_s0 in 8.6 min\n"}
+,{"stream_name":"stdout","time":575.813257375,"data":"[    515s] ok any_resconvlstm_sight_month_pers_w2-short-lo-bce_s2 in 8.6 min\n"}
+,{"stream_name":"stdout","time":580.815145836,"data":"[    520s] start any_convlstm_sight_month_w2-long-lo-focal_s1 on GPU 0\n"}
+,{"stream_name":"stdout","time":580.815716378,"data":"[    520s] start any_convlstm_sight_month_w2-long-lo-focal_s2 on GPU 1\n"}
+,{"stream_name":"stdout","time":1060.844151103,"data":"[   1000s] ok any_resconvlstm_sight_month_pers_w2-short-lo-bce_s4 in 8.9 min\n"}
+,{"stream_name":"stdout","time":1065.845496633,"data":"[   1005s] start any_convlstm_sight_month_w2-long-lo-focal_s3 on GPU 0\n"}
+,{"stream_name":"stdout","time":1335.859148103,"data":"[   1275s] ok any_convlstm_sight_month_w2-long-lo-focal_s2 in 12.6 min\n"}
+,{"stream_name":"stdout","time":1340.86250245,"data":"[   1280s] start any_convlstm_sight_month_w2-long-lo-focal_s4 on GPU 1\n"}
+,{"stream_name":"stdout","time":1340.862783284,"data":"[   1280s] ok any_convlstm_sight_month_w2-long-lo-focal_s0 in 12.8 min\n"}
+,{"stream_name":"stdout","time":1345.868509566,"data":"[   1285s] start any_convgru_sight_month_w2-short-lo-focal_s0 on GPU 1\n"}
+,{"stream_name":"stdout","time":1440.867703906,"data":"[   1380s] ok any_convlstm_sight_month_w2-long-lo-focal_s1 in 14.3 min\n"}
+,{"stream_name":"stdout","time":1445.869021912,"data":"[   1385s] start any_convgru_sight_month_w2-short-lo-focal_s1 on GPU 0\n"}
+,{"stream_name":"stdout","time":1920.889328372,"data":"[   1860s] ok any_convgru_sight_month_w2-short-lo-focal_s0 in 9.6 min\n"}
+,{"stream_name":"stdout","time":1925.891934369,"data":"[   1865s] start any_convgru_sight_month_w2-short-lo-focal_s2 on GPU 1\n"}
+,{"stream_name":"stdout","time":1960.894606915,"data":"[   1900s] ok any_convgru_sight_month_w2-short-lo-focal_s1 in 8.6 min\n"}
+,{"stream_name":"stdout","time":1965.895969681,"data":"[   1905s] start any_convgru_sight_month_w2-short-lo-focal_s3 on GPU 0\n"}
+,{"stream_name":"stdout","time":1990.8970596,"data":"[   1930s] ok any_convlstm_sight_month_w2-long-lo-focal_s3 in 15.4 min\n"}
+,{"stream_name":"stdout","time":1995.901580551,"data":"[   1935s] start any_convgru_sight_month_w2-short-lo-focal_s4 on GPU 0\n"}
+,{"stream_name":"stdout","time":2315.913552152,"data":"[   2255s] ok any_convlstm_sight_month_w2-long-lo-focal_s4 in 16.3 min\n"}
+,{"stream_name":"stdout","time":2370.917119956,"data":"[   2310s] ok any_convgru_sight_month_w2-short-lo-focal_s2 in 7.4 min\n"}
+,{"stream_name":"stdout","time":2455.920308794,"data":"[   2395s] ok any_convgru_sight_month_w2-short-lo-focal_s4 in 7.7 min\n"}
+,{"stream_name":"stdout","time":2485.921796377,"data":"[   2425s] ok any_convgru_sight_month_w2-short-lo-focal_s3 in 8.7 min\n"}
+,{"stream_name":"stdout","time":2490.922461392,"data":"all jobs finished\n"}
+,{"stream_name":"stdout","time":3079.642052554,"data":"done    any_resconvlstm_sight_month_pers_w2-short-lo-bce_s0\n"}
+,{"stream_name":"stdout","time":3079.642106252,"data":"done    any_resconvlstm_sight_month_pers_w2-short-lo-bce_s1\n"}
+,{"stream_name":"stdout","time":3079.642111777,"data":"done    any_resconvlstm_sight_month_pers_w2-short-lo-bce_s2\n"}
+,{"stream_name":"stdout","time":3079.642115657,"data":"done    any_resconvlstm_sight_month_pers_w2-short-lo-bce_s3\n"}
+,{"stream_name":"stdout","time":3079.642119293,"data":"done    any_resconvlstm_sight_month_pers_w2-short-lo-bce_s4\n"}
+,{"stream_name":"stdout","time":3079.642122845,"data":"done    any_convlstm_sight_month_w2-long-lo-focal_s0\n"}
+,{"stream_name":"stdout","time":3079.6421264,"data":"done    any_convlstm_sight_month_w2-long-lo-focal_s1\n"}
+,{"stream_name":"stdout","time":3079.64212971,"data":"done    any_convlstm_sight_month_w2-long-lo-focal_s2\n"}
+,{"stream_name":"stdout","time":3079.642133053,"data":"done    any_convlstm_sight_month_w2-long-lo-focal_s3\n"}
+,{"stream_name":"stdout","time":3079.642136295,"data":"done    any_convlstm_sight_month_w2-long-lo-focal_s4\n"}
+,{"stream_name":"stdout","time":3079.642139629,"data":"done    any_convgru_sight_month_w2-short-lo-focal_s0\n"}
+,{"stream_name":"stdout","time":3079.642142899,"data":"done    any_convgru_sight_month_w2-short-lo-focal_s1\n"}
+,{"stream_name":"stdout","time":3079.642146169,"data":"done    any_convgru_sight_month_w2-short-lo-focal_s2\n"}
+,{"stream_name":"stdout","time":3079.64214944,"data":"done    any_convgru_sight_month_w2-short-lo-focal_s3\n"}
+,{"stream_name":"stdout","time":3079.642152753,"data":"done    any_convgru_sight_month_w2-short-lo-focal_s4\n"}
+,{"stream_name":"stdout","time":3079.642156586,"data":"15/15 done\n"}
+,{"stream_name":"stdout","time":3079.656465795,"data":"download /kaggle/working/agriwatch_results.zip and unzip it into the locust folder\n"}
+,{"stream_name":"stderr","time":3082.186781002,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":3082.186824284,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":3082.442145393,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":3082.442176466,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":3083.361717837,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":3084.422643037,"data":"[NbConvertApp] Writing 284441 bytes to __results__.html\n"}
+]

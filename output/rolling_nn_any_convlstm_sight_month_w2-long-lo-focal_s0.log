@@ -1,0 +1,8 @@
+refit 1/8 cutoff 2018-12-19: 202 train origins, 24 epochs, best val PR-AUC 0.133, 130s elapsed
+refit 2/8 cutoff 2019-03-22: 207 train origins, 15 epochs, best val PR-AUC 0.126, 217s elapsed
+refit 3/8 cutoff 2019-06-26: 212 train origins, 11 epochs, best val PR-AUC 0.080, 282s elapsed
+refit 4/8 cutoff 2019-09-30: 217 train origins, 11 epochs, best val PR-AUC 0.565, 349s elapsed
+refit 5/8 cutoff 2020-01-01: 222 train origins, 12 epochs, best val PR-AUC 0.833, 423s elapsed
+refit 6/8 cutoff 2020-04-06: 226 train origins, 13 epochs, best val PR-AUC 0.790, 505s elapsed
+refit 7/8 cutoff 2020-07-11: 231 train origins, 15 epochs, best val PR-AUC 0.709, 601s elapsed
+refit 8/8 cutoff 2020-10-15: 236 train origins, 24 epochs, best val PR-AUC 0.520, 754s elapsed

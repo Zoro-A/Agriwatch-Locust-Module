@@ -87,8 +87,9 @@ def table(rows, decided):
             continue
         p = r.get("p_holm") if decided else r["p"]
         flag = " ✔" if r.get("beats") else ""
+        ps = f"<{1 / N_BOOT:.3f}" if p == 0 else fmt(p)   # no resample at or below 0: p is below the bootstrap's resolution
         L.append(f"| {r['code']} {r['label']} | {r['h']} d | {r['n']} | {r['mean']:.3f}{sd} | {r['ens']:.3f} | "
-                 f"{r['diff']:+.3f} [{r['lo']:+.3f}, {r['hi']:+.3f}] | {fmt(p)}{flag} | {fmt(r['rec10'], 2)} | {fmt(r['brier'])} |")
+                 f"{r['diff']:+.3f} [{r['lo']:+.3f}, {r['hi']:+.3f}] | {ps}{flag} | {fmt(r['rec10'], 2)} | {fmt(r['brier'])} |")
     return L
 
 
@@ -96,7 +97,9 @@ def main():
     L = ["# Final comparison against persistence (pre-registered rule)", "",
          "Rolling-origin evaluation, 45 forecast origins per horizon in 2019–2020, PR-AUC on known cells. "
          "Rule and settings: docs/PREREGISTRATION.md. Δ = seed-ensemble PR-AUC minus persistence, paired block bootstrap "
-         f"over forecast origins ({N_BOOT} resamples). ✔ = beats persistence at that horizon under the rule.", ""]
+         f"over forecast origins ({N_BOOT} resamples). ✔ = beats persistence at that horizon under the rule. "
+         "Models marked * were tuned on 2015–2016 only (Wave C, docs/WAVE_C_SELECTION.md) and run once here with "
+         "5 seeds; the Holm family is all 21 comparisons. A p shown as <0.001 means no resample favoured persistence.", ""]
     for target in ("any", "breeding"):
         rows = evaluate(target)
         if target == "any":

@@ -1,7 +1,7 @@
 # AgriWatch locust module — project guide for Claude (run locally or in the cloud)
 
 Read this file first. It tells you what the project is, how to run and test it, how the code and data fit
-together, what the results are, and which mistakes to avoid. Last updated 3 Nov 2026.
+together, what the results are, and which mistakes to avoid. Last updated 6 Nov 2026.
 
 ## 1. What this is
 - **AgriWatch** is a FAST NUCES Lahore final-year project (F26-061). Team: Mahhee Ibn Ahmar Bukhari (23L-0990, leads the
@@ -9,8 +9,8 @@ together, what the results are, and which mistakes to avoid. Last updated 3 Nov 
   (23L-0609). Supervisor: Ms. Umm e Amarrah.
 - **This folder**: forecast desert-locust presence risk on a **28×24 grid of 0.25° cells** (24–31°N, 68–74°E: Cholistan,
   Tharparkar and a margin of Indian Rajasthan) at **28, 42 and 56 days ahead**, with a ConvLSTM, against a ladder of baselines.
-- **Honesty rule (non-negotiable):** report results as they are. In the current results the ConvLSTM does **not** beat the simple
-  persistence baseline (see section 7). Never tune on evaluation data, never cherry-pick a seed, never claim "first/novel model".
+- **Honesty rule (non-negotiable):** report results as they are. The plain ConvLSTM does **not** beat the simple persistence
+  baseline; only the tuned persistence-residual ConvLSTM R* does, under the pre-registered rule (see section 7). Never tune on evaluation data, never cherry-pick a seed, never claim "first/novel model".
   The contribution is the open dataset/pipeline, the three-valued labels, and a leakage-safe rolling-origin evaluation.
 
 ## 2. Quick start
@@ -125,6 +125,18 @@ Mid-term M seeds ran on CPU, the new runs on GPU (not bit-identical; noted in th
 **Wave C (pre-registered 4 Nov 2026, section C):** R, M and G are tuned on the 2015–2016 development period only
 (32 configs × 2 seeds each; 2017–2018 has too few positives, breeding is not tuned), the best config per model is frozen
 and committed, then run once on 2019–2020 with 5 seeds; the Holm family becomes 21. Never pick settings by test scores.
+**Wave C result (5 Nov 2026, 192 dev runs + 15 test runs on Kaggle; choices committed in 2f4c0a8 before the test):**
+| Model (tuned config) | Seed mean ± sd (5 seeds) | 5-seed ensemble | Δ ensemble vs persistence | Holm p |
+|---|---|---|---|---|
+| R* `w2-short-lo-bce` | 0.545 ± 0.043 / 0.515 ± 0.037 / 0.499 ± 0.037 | 0.604 / 0.576 / 0.551 | +0.077 / +0.106 / +0.121 | <0.001 at all three |
+| G* `w2-short-lo-focal` | 0.461 / 0.442 / 0.447 | 0.493 / 0.471 / 0.476 | −0.033 / +0.001 / +0.047 | ≥0.885 |
+| M* `w2-long-lo-focal` | 0.421 / 0.436 / 0.450 | 0.432 / 0.453 / 0.468 | −0.094 / −0.017 / +0.039 | 1.000 |
+**R* beats persistence overall (3 of 3 horizons) under the pre-registered rule**; it is the only model that does. Checks
+(descriptive): no bootstrap resample of 1,000 favoured persistence; all 10 three-seed subsets of R* also beat persistence, so the
+win is not just the larger ensemble. M* and G* did not carry their dev gains to the test (selection noise: factor effects on dev
+were ~0.01–0.03, seed sd ~0.03). Wave B R under the 21-comparison family: Holm p 1.000 / 0.136 / 0.126. Say it this way:
+R* is a learned correction on top of persistence, tested once on one outbreak period (2019–2020), any-stage target only;
+not a claim about quiet years, breeding, or operational use. Tables: `docs/RESULTS_FINAL.md`, `docs/WAVE_C_SELECTION.md`.
 
 ## 8. Prototype (`prototype/`)
 - `python3 prototype/app.py [--port 8000]`: pick an origin; **live** runs `prototype/model/convlstm_any_sight_month.pt` (seed 1, the
