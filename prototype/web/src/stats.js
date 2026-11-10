@@ -29,11 +29,26 @@ export const MODEL_INFO = {
   'B3 per-cell LSTM': { name: 'Per-cell LSTM', code: 'B3', group: 'nn-env' },
   'M ConvLSTM [sight_month]': { name: 'ConvLSTM', code: 'M', group: 'nn-sight' },
   'B3 per-cell LSTM [sight_month]': { name: 'Per-cell LSTM', code: 'B3', group: 'nn-sight' },
+  'G ConvGRU [sight_month]': { name: 'ConvGRU', code: 'G', group: 'nn-sight' },
+  'U small U-Net [sight_month]': { name: 'Small U-Net', code: 'U', group: 'nn-sight' },
+  'R persistence-residual ConvLSTM [sight_month_pers]': { name: 'Persistence-residual ConvLSTM', code: 'R', group: 'nn-sight' },
+  'M ConvLSTM [sight_month] {w2-long-lo-focal}': { name: 'ConvLSTM', code: 'M*', group: 'nn-tuned' },
+  'G ConvGRU [sight_month] {w2-short-lo-focal}': { name: 'ConvGRU', code: 'G*', group: 'nn-tuned' },
+  'R persistence-residual ConvLSTM [sight_month_pers] {w2-short-lo-bce}': { name: 'Persistence-residual ConvLSTM', code: 'R*', group: 'nn-tuned' },
 }
+
+/** CSV model name of a model code (e.g. 'R*'). */
+export const modelOfCode = (code) => Object.keys(MODEL_INFO).find((k) => MODEL_INFO[k].code === code && MODEL_INFO[k].group !== 'nn-env')
+
+/** Row of the pre-registered decision table (output/decision_any.csv) for a model code and horizon. */
+export const decisionRow = (results, code, h) => (results.decision ?? []).find((r) => r.code === code && r.h === h)
+export const passes = (r) => r != null && (r.beats === true || r.beats === 'True')
+export const fmtP = (p) => (p == null ? '–' : p === 0 ? '<0.001' : p.toFixed(3))
 
 export const GROUPS = {
   env: { title: 'Environment only, no neural network', note: 'satellite and climate anomalies' },
   sight: { title: 'Using recent sightings', note: 'what was recorded in the last months' },
   'nn-env': { title: 'Neural networks, environment only', note: 'single run' },
   'nn-sight': { title: 'Neural networks, sightings + month', note: 'seeds shown as dots' },
+  'nn-tuned': { title: 'Tuned on 2015–2016, then tested once', note: '5 seeds shown as dots' },
 }

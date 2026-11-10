@@ -6,10 +6,12 @@ For every neural model with stored rolling-origin forecasts: PR-AUC per seed (me
 seeds' risk maps), and a paired block bootstrap of the ensemble against persistence (1,000 resamples of forecast
 origins, seed 0). On the any-stage target, p-values are Holm-corrected over the decision family and the decision rule
 is applied: M, G, U, R x 3 horizons (Wave B), plus the Wave C tuned models M*, G*, R* once their 5-seed test runs exist
-(21 comparisons). The breeding target is descriptive only.
+(21 comparisons). The breeding target is descriptive only. The any-stage decision table is also written to
+output/decision_any.csv for the prototype.
 """
 import glob, os, re, sys
 import numpy as np
+import pandas as pd
 import config as C, metrics as Mx, rolling as R
 from dataset import Samples
 from baselines import Persistence
@@ -104,6 +106,9 @@ def main():
         rows = evaluate(target)
         if target == "any":
             n = decide(rows)
+            pd.DataFrame([{k: r.get(k) for k in ("code", "label", "h", "n", "mean", "sd", "ens", "diff", "lo", "hi", "p",
+                                                 "p_holm", "beats", "prev", "rec10", "brier")} for r in rows]
+                         ).to_csv("output/decision_any.csv", index=False)       # read by the prototype
             missing = [c for c, *_ in MODELS if c in FAMILY and not any(r["code"] == c and r["n"] >= 3 for r in rows)]
             L += ["## Any life stage (primary, decision rule applied)", ""]
             if missing:

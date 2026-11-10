@@ -66,6 +66,13 @@ def test_persistence_ranks_recent_records_above_old_ones_and_nonrecords_lowest()
     assert recent[10, 11] > recent[20, 20]               # neighbour gets some credit
 
 
+def test_persistence_score_of_a_history_equals_predict():
+    # the prototype's what-if lab recomputes R's persistence channel from edited sightings with score()
+    h = _hist([3, C.SEQ_LEN - 2])
+    p = B.Persistence(0)
+    assert np.allclose(p.score(h[:, 0]), p.predict(_FakeS(h), [0])[0])
+
+
 @pytest.fixture(scope="module")
 def S():
     from dataset import Samples

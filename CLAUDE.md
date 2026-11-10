@@ -17,7 +17,7 @@ together, what the results are, and which mistakes to avoid. Last updated 6 Nov 
 ```
 python3 -m venv .venv && source .venv/bin/activate        # Windows: python -m venv .venv ; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt                           # numpy pandas pytest scikit-learn lightgbm torch matplotlib
-python -m pytest -q tests                                 # expect 85 passed (~40 s)
+python -m pytest -q tests                                 # expect 87 passed (~70 s)
 python3 prototype/app.py                                  # interactive prototype at http://127.0.0.1:8000
 ```
 Python 3.11/3.12. CPU only is fine (the ConvLSTM has 265,539 parameters; one multi-refit run takes ~25 min on 2 cores).
@@ -49,7 +49,7 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 | `prototype/` | `app.py` (web app), `forecast_demo.py` (static dashboard), `export_model.py`, `model/*.pt`, `dashboard.html`, README |
 | `gee/extract_inputs.js` | Earth Engine extraction script (already run; outputs are in `data/inputs`) |
 | `queries.txt` | The BigQuery SQL used to pull the FAO catalogue |
-| `tests/` | 85 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
+| `tests/` | 87 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
 | `docs/` | `PREREGISTRATION.md` (next models, fixed settings, decision rule), `RESULTS.md`, `RESULTS_FINAL.md`, the revised report PDF |
 | `output/`, `logs/` | Generated arrays, result CSVs, per-run logs |
 
@@ -139,13 +139,17 @@ R* is a learned correction on top of persistence, tested once on one outbreak pe
 not a claim about quiet years, breeding, or operational use. Tables: `docs/RESULTS_FINAL.md`, `docs/WAVE_C_SELECTION.md`.
 
 ## 8. Prototype (`prototype/`)
-- `python3 prototype/app.py [--port 8000]`: pick an origin; **live** runs `prototype/model/convlstm_any_sight_month.pt` (seed 1, the
-  median seed; last refit, cut-off 2020-10-15); **replay** shows the stored rolling forecast made at that time
-  (`output/rolling_nn_preds_any_convlstm_sight_month_s1.npz`). Shows 28/42/56-day maps, persistence and recorded outcome.
-  JSON at `/api/forecast?origin=YYYY-MM-DD&mode=live|replay`, `/api/origins`.
+- `python3 prototype/app.py [--port 8000]`: the model is **R\*** (tuned persistence-residual ConvLSTM, `w2-short-lo-bce`), the
+  5-seed ensemble that passed the rule. **Live** runs `prototype/model/any_resconvlstm_sight_month_pers_w2-short-lo-bce.pt`
+  (seeds 0–4, last refit, cut-off 2020-10-15) and averages the 5 risk maps; **replay** averages the stored rolling forecasts
+  `output/rolling_nn_preds_any_resconvlstm_sight_month_pers_w2-short-lo-bce_s0..4.npz` (Backtest pooled PR-AUC 0.604 / 0.576 /
+  0.551 = the decision table). The JSON key for the model's maps is `model` (was `convlstm`); `/api/results` carries
+  `decision` from `output/decision_any.csv` (written by `compare_models.py`). The mid-term ConvLSTM still runs with
+  `--model prototype/model/convlstm_any_sight_month.pt --replay output/rolling_nn_preds_any_convlstm_sight_month_s1.npz`.
 - Live maps for origins **before 2020-10-15 were seen in training** and look better than they should; use replay for honest history.
-- `python3 prototype/forecast_demo.py` rebuilds the static `prototype/dashboard.html`. After a new run, re-export the model with
-  `python3 prototype/export_model.py output/ckpt_<tag>.pkl <seed>` (the checkpoint is deleted after packaging; rerun the model to get one).
+- `python3 prototype/forecast_demo.py` rebuilds the static `prototype/dashboard.html`. After a new run, re-export with
+  `python3 prototype/export_model.py output/ckpt_<tag>_s0.pkl ... _s4.pkl` (all seeds → one ensemble file). Checkpoints of Kaggle
+  runs stay in the kernel output (`kaggle kernels output ... --file-pattern 'ckpt_.*'`); they are not committed.
 - It is a research prototype, not an operational warning system.
 
 ## 9. Common tasks
@@ -165,7 +169,7 @@ Outputs: `output/rolling_nn_{target}_{kind}[_{variant}_s{seed}].csv|.log|_by_per
 - **Never leak the future.** Anything fitted (climatology, scalers, models, thresholds) may use only data/labels available at the cut-off.
   Keep the no-future-label tests green. Hyperparameters are fixed in advance; do not tune on rolling results.
 - Keep `config.py` the single source of truth. Add new experiments as new variants/flags, not by editing old results.
-- Add a variant or model → add a test in `tests/`; keep the suite green (85 tests). New models after 3 Nov 2026 must be
+- Add a variant or model → add a test in `tests/`; keep the suite green (87 tests). New models after 3 Nov 2026 must be
   added to `docs/PREREGISTRATION.md` (or its Deviations section) before they are run.
 - Cloud/sandbox note: long runs can be killed by container restarts. Use the checkpoint/resume path and relaunch `run_queue.sh`.
   Do not use `pkill -f <script name>` from a tool call (it kills your own shell); use `pkill -x` or the PID.

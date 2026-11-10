@@ -62,7 +62,7 @@ export default function Inputs({ meta, sel, setSel }) {
               {i === 4 && <div className="divider" />}
             </React.Fragment>
           ))}
-          <div className="chnote">Plus sin / cos of the month, so the network knows the season. 11 channels in all.</div>
+          <div className="chnote">Plus sin / cos of the month, so the network knows the season{meta.model.variant === 'sight_month_pers' ? ', and the persistence map it starts from' : ''}. {meta.model.channels} channels in all.</div>
         </nav>
 
         <section className="mapcard" style={{ minWidth: 0 }}>
@@ -105,8 +105,8 @@ export default function Inputs({ meta, sel, setSel }) {
           </div>
           <div className="panel">
             <h3>→ What comes out</h3>
-            <p className="sub">ConvLSTM risk, {meta.horizons[sel.hz]} days ahead, for the same date.</p>
-            {fc.data ? <MiniMap values={fc.data.convlstm[sel.hz]} stops={RISK_STOPS} width={200} /> : <div className="skeleton" style={{ height: 230, width: 200 }} />}
+            <p className="sub">{meta.model.code} risk, {meta.horizons[sel.hz]} days ahead, for the same date.</p>
+            {fc.data ? <MiniMap values={fc.data.model[sel.hz]} stops={RISK_STOPS} width={200} /> : <div className="skeleton" style={{ height: 230, width: 200 }} />}
             <p className="chart-note">Open <b>Forecast</b> for the full map, outcome and scoring.</p>
           </div>
         </aside>
