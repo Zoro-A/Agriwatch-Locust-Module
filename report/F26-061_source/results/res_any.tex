@@ -1,0 +1,32 @@
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[!ht]
+\centering
+\caption[Any-stage target: rolling-origin PR-AUC]{Any-stage target (primary): rolling-origin PR-AUC with 95\% block-bootstrap interval, or mean $\pm$ sd over seeds}\label{tab:res_any}
+\begin{tabular}{|L{5.0cm}|C{3.0cm}|C{3.0cm}|C{3.0cm}|}
+\hline Model & 28 days & 42 days & 56 days\\ \hline
+Prevalence (random ranking) & 0.371 & 0.367 & 0.368\\ \hline
+\multicolumn{4}{|l|}{Environment only}\\ \hline
+B0 climatological prior & 0.317 (0.22--0.47) & 0.317 (0.22--0.47) & 0.317 (0.22--0.47)\\ \hline
+B1 logistic regression & 0.303 (0.20--0.45) & 0.293 (0.20--0.43) & 0.299 (0.20--0.44)\\ \hline
+B2 random forest & 0.280 (0.19--0.40) & 0.276 (0.19--0.40) & 0.269 (0.18--0.39)\\ \hline
+B2b LightGBM + neighbours & 0.290 (0.20--0.43) & 0.279 (0.19--0.41) & 0.278 (0.19--0.40)\\ \hline
+B3 per-cell LSTM (env) & 0.413 (0.32--0.52) & 0.404 (0.31--0.50) & 0.410 (0.33--0.50)\\ \hline
+M ConvLSTM (env) & 0.352 (0.25--0.45) & 0.371 (0.27--0.47) & 0.388 (0.28--0.49)\\ \hline
+\multicolumn{4}{|l|}{With recent sightings}\\ \hline
+P persistence (sightings only) & 0.526 (0.39--0.68)$^{\dagger}$ & 0.470 (0.33--0.63) & 0.430 (0.30--0.59)\\ \hline
+S2 random forest + sightings & 0.403 (0.28--0.57) & 0.342 (0.23--0.50) & 0.314 (0.21--0.45)\\ \hline
+S2b LightGBM + sightings & 0.418 (0.29--0.59) & 0.344 (0.23--0.51) & 0.338 (0.23--0.49)\\ \hline
+B3 per-cell LSTM (sightings, month), 3 seeds & 0.440 $\pm$ 0.040 & 0.413 $\pm$ 0.037 & 0.402 $\pm$ 0.028\\ \hline
+M ConvLSTM (sightings, month), 3 seeds & 0.445 $\pm$ 0.053 & 0.432 $\pm$ 0.060 & 0.428 $\pm$ 0.063\\ \hline
+\multicolumn{4}{|l|}{Pre-registered models, default settings (Wave B)}\\ \hline
+G ConvGRU (sightings, month), 3 seeds & 0.452 $\pm$ 0.025 & 0.453 $\pm$ 0.050 & 0.447 $\pm$ 0.049\\ \hline
+U small U-Net (sightings, month), 3 seeds & 0.454 $\pm$ 0.035 & 0.448 $\pm$ 0.035 & 0.412 $\pm$ 0.019\\ \hline
+R persistence-residual ConvLSTM, 3 seeds & 0.526 $\pm$ 0.040 & 0.489 $\pm$ 0.024 & 0.457 $\pm$ 0.013\\ \hline
+\multicolumn{4}{|l|}{Pre-registered models, settings tuned on 2015--2016 (Wave C)}\\ \hline
+M* ConvLSTM, tuned, 5 seeds & 0.421 $\pm$ 0.039 & 0.436 $\pm$ 0.041 & 0.450 $\pm$ 0.036\\ \hline
+G* ConvGRU, tuned, 5 seeds & 0.461 $\pm$ 0.024 & 0.442 $\pm$ 0.021 & 0.447 $\pm$ 0.025\\ \hline
+R* persistence-residual ConvLSTM, tuned, 5 seeds & 0.545 $\pm$ 0.043 & 0.515 $\pm$ 0.037 & 0.499 $\pm$ 0.037\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+

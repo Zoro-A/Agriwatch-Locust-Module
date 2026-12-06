@@ -1,0 +1,39 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[x=0.6cm,y=0.58cm]
+\def\x0{5.6}
+\foreach \w in {1,...,16}{\node[font=\scriptsize] at (\x0+\w*1-0.5,0.5) {\w}; \draw[gray!35] (\x0+\w-1,0) -- (\x0+\w-1,-11.1);}
+\draw[gray!35] (\x0+16,0) -- (\x0+16,-11.1);
+\node[font=\scriptsize,anchor=east] at (\x0-0.15,0.5) {Week};
+\foreach \r/\lab/\s/\e/\c in {
+ 1/{Locust: negative-example ablations (N2, N3)}/1/4/teal!55,
+ 2/{Locust: further seeds, breeding-target check}/2/6/teal!55,
+ 3/{Locust: robustness tests of R$^*$}/5/9/teal!55,
+ 4/{Locust: lead time, calibration, channel ablation}/8/11/teal!55,
+ 5/{Locust: dataset documentation and release}/10/12/teal!55,
+ 6/{Crop: peer-group correction, rerun E6--E8}/1/3/orange!60,
+ 7/{Crop: label request and expert inspection}/1/8/orange!60,
+ 8/{Crop: calibration or Precision@k, E9}/6/12/orange!60,
+ 9/{Dashboard: both modules integrated}/7/14/gray!60,
+ 10/{Lead-time comparison of the two modules}/12/14/gray!60,
+ 11/{Final report, Turnitin checks, demonstration}/13/16/gray!60}{
+  \node[font=\scriptsize,anchor=east] at (\x0-0.15,-\r+0.05) {\lab};
+  \fill[\c] (\x0+\s-1,-\r+0.3) rectangle (\x0+\e,-\r-0.3);}
+\end{tikzpicture}
+\end{document}

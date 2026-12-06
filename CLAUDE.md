@@ -186,8 +186,12 @@ Outputs: `output/rolling_nn_{target}_{kind}[_{variant}_s{seed}].csv|.log|_by_per
 - **Literature story (report Ch. 3):** drivers (Klein, Kimathi 2020) → soil-moisture thresholds (Ellenburg 2021) → pseudo-absences for
   presence-only data (Barbet-Massin; Yusuf 2021) → tabular ML (LocustLens 2024) → **base paper Yusuf et al. 2024** (FAO records +
   environment series + images; 3D CNN, recurrent conv nets, fine-tuned Prithvi; F1 81.53%, Africa) → ConvLSTM (Shi 2015).
-- **Report/deck:** the revised report PDF is `docs/F26-061_AgriWatch_Report_Revised.pdf` (submitted version is not to be resubmitted).
-  Known stale text in the report: the constraints bullet says the FAO archive request is pending (resolved: the open catalogue returned
-  2004–2026), and NFR-03 says five seeds (three were run). The 17-slide presentation is a Slides artifact in the user's Claude account.
+- **Report/deck:** the current report is Deliverable 3, `report/F26-061.pdf`, with its LaTeX source in `report/F26-061_source/`
+  (3 Dec 2026; the reference for formatting; the team's PDF and `report/F26-061_source.zip` are kept unchanged). On 6 Dec 2026
+  the R* results were ported into `report/F26-061_source/` (build `report/F26-061_Rstar.pdf`, zip `report/F26-061_Rstar_source.zip`,
+  Claude's lines listed in `report/F26-061_DRAFTED_PASSAGES.md`; the team has not reviewed them yet). Earlier versions are in
+  `report/archive_pre_F26-061/`. The older revised PDF is `docs/F26-061_AgriWatch_Report_Revised.pdf`
+  (submitted version is not to be resubmitted).
+  The FAO-archive and NFR-03 seed wording that was stale in older versions is correct in F26-061. The 17-slide presentation is a Slides artifact in the user's Claude account.
 - **Open flags:** crop-module feature-summary interpretation needs Faizan's confirmation; supervisor agreement on the target/split
   change is pending; report Ch. 5 needs a v4 update if the ConvLSTM results are to go in.

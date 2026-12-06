@@ -1,0 +1,35 @@
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[!ht]
+\centering
+\setlength{\tabcolsep}{3pt}
+\caption[Pre-registered decision rule, any-stage target]{Pre-registered decision rule applied to the any-stage target (21 comparisons, Holm-corrected). M is the ConvLSTM, G the ConvGRU, U the small U-Net and R the persistence-residual ConvLSTM; an asterisk marks settings tuned on 2015--2016. $\Delta$ is the seed-ensemble PR-AUC minus that of persistence (P)}\label{tab:res_rule}
+\begin{tabular}{|L{1.2cm}|C{1.1cm}|C{2.5cm}|C{1.7cm}|C{1.5cm}|C{3.3cm}|C{1.4cm}|C{1.3cm}|}
+\hline Model & Seeds & Mean $\pm$ sd & Ensemble & $\Delta$ vs P & 95\% interval of $\Delta$ & Holm $p$ & Passes\\ \hline
+\multicolumn{8}{|l|}{28 days: persistence 0.526, prevalence 0.371}\\ \hline
+M & 3 & 0.445 $\pm$ 0.053 & 0.485 & $-0.041$ & $-0.086$ to $+0.005$ & 1.000 & no\\ \hline
+G & 3 & 0.452 $\pm$ 0.025 & 0.492 & $-0.034$ & $-0.071$ to $+0.009$ & 1.000 & no\\ \hline
+U & 3 & 0.454 $\pm$ 0.035 & 0.423 & $-0.104$ & $-0.166$ to $-0.028$ & 1.000 & no\\ \hline
+R & 3 & 0.526 $\pm$ 0.040 & 0.571 & $+0.045$ & $-0.013$ to $+0.098$ & 1.000 & no\\ \hline
+M$^*$ & 5 & 0.421 $\pm$ 0.039 & 0.432 & $-0.094$ & $-0.146$ to $-0.039$ & 1.000 & no\\ \hline
+G$^*$ & 5 & 0.461 $\pm$ 0.024 & 0.493 & $-0.033$ & $-0.085$ to $+0.022$ & 1.000 & no\\ \hline
+R$^*$ & 5 & 0.545 $\pm$ 0.043 & 0.604 & $+0.077$ & $+0.029$ to $+0.122$ & $<$0.001 & yes\\ \hline
+\multicolumn{8}{|l|}{42 days: persistence 0.470, prevalence 0.367}\\ \hline
+M & 3 & 0.432 $\pm$ 0.060 & 0.458 & $-0.012$ & $-0.050$ to $+0.027$ & 1.000 & no\\ \hline
+G & 3 & 0.453 $\pm$ 0.050 & 0.480 & $+0.010$ & $-0.032$ to $+0.057$ & 1.000 & no\\ \hline
+U & 3 & 0.448 $\pm$ 0.035 & 0.415 & $-0.056$ & $-0.112$ to $+0.018$ & 1.000 & no\\ \hline
+R & 3 & 0.489 $\pm$ 0.024 & 0.540 & $+0.069$ & $+0.010$ to $+0.123$ & 0.136 & no\\ \hline
+M$^*$ & 5 & 0.436 $\pm$ 0.041 & 0.453 & $-0.017$ & $-0.068$ to $+0.037$ & 1.000 & no\\ \hline
+G$^*$ & 5 & 0.442 $\pm$ 0.021 & 0.471 & $+0.001$ & $-0.053$ to $+0.056$ & 1.000 & no\\ \hline
+R$^*$ & 5 & 0.515 $\pm$ 0.037 & 0.576 & $+0.106$ & $+0.050$ to $+0.158$ & $<$0.001 & yes\\ \hline
+\multicolumn{8}{|l|}{56 days: persistence 0.430, prevalence 0.368}\\ \hline
+M & 3 & 0.428 $\pm$ 0.063 & 0.439 & $+0.010$ & $-0.027$ to $+0.053$ & 1.000 & no\\ \hline
+G & 3 & 0.447 $\pm$ 0.049 & 0.470 & $+0.040$ & $-0.003$ to $+0.087$ & 0.528 & no\\ \hline
+U & 3 & 0.412 $\pm$ 0.019 & 0.399 & $-0.031$ & $-0.087$ to $+0.039$ & 1.000 & no\\ \hline
+R & 3 & 0.457 $\pm$ 0.013 & 0.506 & $+0.077$ & $+0.012$ to $+0.131$ & 0.126 & no\\ \hline
+M$^*$ & 5 & 0.450 $\pm$ 0.036 & 0.468 & $+0.039$ & $-0.013$ to $+0.089$ & 1.000 & no\\ \hline
+G$^*$ & 5 & 0.447 $\pm$ 0.025 & 0.476 & $+0.047$ & $-0.008$ to $+0.102$ & 0.885 & no\\ \hline
+R$^*$ & 5 & 0.499 $\pm$ 0.037 & 0.551 & $+0.121$ & $+0.062$ to $+0.171$ & $<$0.001 & yes\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+

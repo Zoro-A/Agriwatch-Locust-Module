@@ -1,0 +1,50 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}[scale=0.92,transform shape]
+\tikzset{cls/.style={draw=black!70, rectangle split, rectangle split parts=3, font=\scriptsize, align=left, fill=white, text width=3.5cm, inner sep=2.5pt}}
+\node[cls,fill=teal!10] (grid) at (0,0) {GridSpec\nodepart{second}bbox, cell\_deg, step\_days\nodepart{third}cell\_index(), step\_index()};
+\node[cls,fill=gray!12] (src) at (5.6,0) {DataSource\nodepart{second}name, licence, access\_date, checksum\nodepart{third}fetch(), manifest\_entry()};
+\node[cls,fill=orange!12] (coh) at (11.2,0) {WheatCohort\nodepart{second}field\_id, geometry, season, district, stage\nodepart{third}apply\_rules(), exclusions()};
+\node[cls,fill=teal!10] (cube) at (0,-3.1) {AnomalyCube\nodepart{second}array[T,C,H,W], mask, climatology\nodepart{third}build(), save()};
+\node[cls,fill=gray!12] (spl) at (5.6,-3.1) {SplitPolicy\nodepart{second}time\_blocks, embargo, groups\nodepart{third}make\_splits(), check\_leakage()};
+\node[cls,fill=orange!12] (s2) at (11.2,-3.1) {S2Extractor\nodepart{second}masks, composites, buffer\nodepart{third}extract(), zonal\_stats()};
+\node[cls,fill=teal!10] (fao) at (0,-6.2) {FaoObservationStore\nodepart{second}records, reliability, stage\nodepart{third}load(), filter\_box(), events()};
+\node[cls,fill=orange!12] (ft) at (11.2,-6.2) {FeatureTable\nodepart{second}features, peer\_group, flags\nodepart{third}build(), peer\_normalise()};
+\node[cls,fill=teal!10] (lab) at (0,-9.3) {LabelBuilder\nodepart{second}records, horizons, negatives\nodepart{third}build\_labels(h), masks()};
+\node[cls,fill=gray!12] (ev) at (5.6,-9.3) {Evaluator\nodepart{second}metrics, seeds, bootstrap\nodepart{third}score(), report()};
+\node[cls,fill=orange!12] (sc) at (11.2,-9.3) {AnomalyScorer\nodepart{second}forest, threshold, seeds\nodepart{third}fit(), score(), calibrate()};
+\node[cls,fill=teal!10] (fm) at (0,-12.4) {ForecastModel $\langle$abstract$\rangle$\nodepart{second}B0 prior, B1 logistic, B2 forest, B3 LSTM, M ConvLSTM\nodepart{third}fit(), predict()};
+\node[cls,fill=gray!12] (dash) at (5.6,-12.4) {Dashboard\nodepart{second}layers, evidence\_level\nodepart{third}render(), export()};
+% locust chain
+\draw[arr] (grid.south) -- (cube.north);
+\draw[arr] (fao.south) -- (lab.north);
+\draw[arr] (cube.west) -- ++(-0.35,0) |- (fm.west);
+\draw[arr] (lab.south) -- (fm.north);
+% crop chain
+\draw[arr] (coh.south) -- (s2.north); \draw[arr] (s2.south) -- (ft.north); \draw[arr] (ft.south) -- (sc.north);
+% shared
+\draw[arr] (spl.south) -- (ev.north);
+\draw[arr] (fm.east) -- (2.8,-12.4) |- (ev.west);
+\draw[arr] (sc.west) -- (ev.east);
+\draw[arr] (ev.south) -- (dash.north);
+% provenance
+\draw[darr] (src.west) -- (grid.east); \draw[darr] (src.east) -- (coh.west);
+\end{tikzpicture}
+\end{document}

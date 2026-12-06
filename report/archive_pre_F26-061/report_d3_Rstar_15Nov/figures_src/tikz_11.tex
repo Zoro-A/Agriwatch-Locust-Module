@@ -1,0 +1,34 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}[node distance=4mm]
+\node[src, text width=13.6cm] (L1) at (0,0) {Layer 1 --- Sources: FAO observations, MODIS, ERA5-Land $\mid$ ADB wheat survey, UET data, Sentinel-2 L2A, (surveillance labels on request)};
+\node[shd, text width=13.6cm] (L2) at (0,-1.5) {Layer 2 --- Acquisition and quality control: Earth Engine / download scripts, source manifest (IDs, licences, dates), checksums, immutable raw store};
+\node[loc, text width=6.6cm] (L3a) at (-3.5,-3.2) {Locust pipeline: grid and compositing, anomaly cube, label builder, negative sampler};
+\node[crp, text width=6.6cm] (L3b) at (3.5,-3.2) {Crop pipeline: cohort builder, cloud masking, composites, features, peer normalisation};
+\node[loc, text width=6.6cm] (L4a) at (-3.5,-5.1) {Locust models: B0--B3, ConvLSTM};
+\node[crp, text width=6.6cm] (L4b) at (3.5,-5.1) {Crop models: baselines, Isolation Forest};
+\node[shd, text width=13.6cm] (L5) at (0,-6.7) {Layer 5 --- Evaluation harness: split policy (locust: time blocks, embargo, rolling origin; crop: district groups), metrics, bootstrap, seed control};
+\node[shd, text width=13.6cm] (L6) at (0,-8.1) {Layer 6 --- Outputs and dashboard: risk maps per horizon, ranked field alerts, evidence-level labels, exportable tables};
+\draw[arr] (L1)--(L2); \draw[arr] (L2.south -| L3a) -- (L3a.north); \draw[arr] (L2.south -| L3b) -- (L3b.north);
+\draw[arr] (L3a)--(L4a); \draw[arr] (L3b)--(L4b);
+\draw[arr] (L4a.south) -- (L4a.south |- L5.north); \draw[arr] (L4b.south) -- (L4b.south |- L5.north);
+\draw[arr] (L5)--(L6);
+\end{tikzpicture}
+\end{document}

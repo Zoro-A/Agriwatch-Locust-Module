@@ -1,0 +1,276 @@
+%=====================================================================
+\chapter{Implementation and Test Cases}\label{ch:impl}
+This chapter describes the software that has been developed for AgriWatch in FYP-I and the tests that check it. The Locust Risk Module has been implemented end to end: data acquisition, the anomaly cube, the label builder, the baselines, the neural models, the rolling-origin evaluation harness and a prototype application. Section~\ref{sec:impl_crop} describes the Crop Abnormality Screening Module, which has been implemented for evidence tier~1 only: everything that needs verified labels is not yet implemented. The design that this implementation follows is given in Chapters~\ref{ch:method} and~\ref{ch:design}.
+
+\section{Implementation Environment}
+The locust module is written in Python~3 and organised as a small set of importable modules with thin command-line scripts. Data handling uses NumPy, pandas and SciPy; the classical baselines use scikit-learn \cite{pedregosa2011} and LightGBM; the neural models use PyTorch; figures use matplotlib; and the tests use pytest. The satellite and climate inputs are reduced to the study grid by a script that runs in the Google Earth Engine Code Editor \cite{gorelick2017}. All experiments reported in Chapter~\ref{ch:results} were run on a computer with two CPU cores and no GPU. Table~\ref{tab:impl_files} lists the source files and the part of the design each one implements.
+
+\begingroup\setstretch{1.0}\footnotesize
+\begin{longtable}{|L{3.6cm}|L{7.4cm}|L{3.0cm}|}
+\caption{Source files of the locust module}\label{tab:impl_files}\\
+\hline File & Purpose & Requirements\\ \hline
+\endfirsthead
+\hline File & Purpose & Requirements\\ \hline
+\endhead
+\texttt{config.py} & Every setting in one place: study box and grid, 16-day calendar, horizons, targets, split dates, climatology years, input length, clipping & FR-15, NFR-02\\ \hline
+\texttt{queries.txt} & The SQL queries sent to the FAO catalogue to retrieve positives and survey-confirmed absences & FR-02, FR-03\\ \hline
+\texttt{gee/extract\_inputs.js} & Earth Engine script that reduces MODIS and ERA5-Land to the 672 cells for every 16-day step, 2001--2020 & FR-04\\ \hline
+\texttt{features.py}, \texttt{build\_features.py} & Anomaly cube: climatology on 2001--2019, $z$-scores, clipping, observed mask & FR-04\\ \hline
+\texttt{locust\_labels.py}, \texttt{build\_labels.py} & Grid snapping, 16-day calendar, forecast origins, target windows, three-valued labels, block assignment and embargo & FR-03, FR-05, FR-15\\ \hline
+\texttt{sightings.py} & Recent-sightings channels for each input step (any stage, hopper or band, surveyed) & FR-07\\ \hline
+\texttt{dataset.py} & Index of usable (origin, horizon) samples; slices inputs and sightings lazily & FR-07\\ \hline
+\texttt{baselines.py} & B0 climatological prior, B1 logistic regression, B2 random forest, B2b LightGBM, P persistence, S2 and S2b & FR-07\\ \hline
+\texttt{nn\_models.py} & ConvLSTM (M), per-cell LSTM (B3), input variants, masked loss, training with early stopping & FR-07\\ \hline
+\texttt{metrics.py} & PR-AUC on known cells, spatially tolerant metrics, recall at alert area, F1, Brier score, block bootstrap & FR-16\\ \hline
+\texttt{rolling.py}, \texttt{run\_rolling.py}, \texttt{run\_rolling\_nn.py} & Rolling-origin evaluation of the baselines and of the neural models (with checkpoints that allow a run to resume) & FR-07, FR-16\\ \hline
+\texttt{run\_baselines.py} & Baselines on the fixed development blocks & FR-07\\ \hline
+\texttt{make\_summary.py} & Summary of all results in one document & FR-21\\ \hline
+\texttt{prototype/} & Web application, static dashboard and model export (Section~\ref{sec:impl_proto}) & FR-08, FR-17\\ \hline
+\texttt{tests/} & Automated tests (Section~\ref{sec:impl_tests}) & FR-15\\ \hline
+\end{longtable}
+\endgroup
+
+Every number in Chapter~\ref{ch:results} is produced by these scripts from the files in the project's data folder, and every table of that chapter is generated from the result files by a script rather than typed by hand.
+
+\section{Data Acquisition}
+The locust module uses two kinds of data: FAO observation records, which provide the labels, and satellite and climate series, which provide the inputs.
+
+\subsection{FAO Observation Records}
+The FAO data catalogue \cite{fao_catalog} exposes the master view of the desert locust observation table through a query endpoint that accepts SQL. A single response is capped at 50{,}000 rows, so the records were retrieved in several queries split by period, and each query aggregates the records to one row per 0.25$^\circ$ cell and observation date. The query for survey-confirmed absences before 2019 is shown below; the other queries differ only in the category condition, the period and, for positives, the life-stage category and the sum of the treated area.
+
+\begingroup\small
+\begin{lstlisting}[language=SQL,basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,keywordstyle=\color{black},showstringspaces=false]
+SELECT FLOOR(lat/0.25)*0.25 AS lat0, FLOOR(lon/0.25)*0.25 AS lon0,
+       start_date, COUNT(*) AS n_absence
+FROM `fao-maps.fao_locusts.vw_locusts_master`
+WHERE category = 'NO LOCUST'
+  AND lat >= 24 AND lat < 31 AND lon >= 68 AND lon < 74
+  AND start_date < '2019-01-01'
+GROUP BY lat0, lon0, start_date ORDER BY start_date
+\end{lstlisting}
+\endgroup
+
+The results are two tables: 10{,}364 cell-date rows with at least one locust record (with the life-stage category, the number of records and the treated area) and 56{,}795 cell-date rows with at least one survey-confirmed absence (Table~\ref{tab:years}). Positive records were requested for a wider window (20--36$^\circ$N, 58--78$^\circ$E); the study box is applied when the labels are built, by coordinates only.
+
+\subsection{Satellite and Climate Inputs}
+The Earth Engine script defines the 672 grid cells as rectangles, with row 0 in the north and column 0 in the west, and a calendar of 16-day steps that starts on days 1, 17, \dots, 353 of every year, as MODIS composites do; the last step of a year ends on 1 January. For every step it computes:
+\begin{itemize}
+  \item from MOD13Q1 \cite{didan2021}: NDVI, the water-sensitive index $(\mathrm{NIR}-\mathrm{MIR})/(\mathrm{NIR}+\mathrm{MIR})$ from bands 2 and 7, and the share of valid pixels, keeping only pixels whose summary quality flag is good or marginal, averaged over each cell at a 500~m reduction scale;
+  \item from ERA5-Land daily aggregates \cite{munoz2021}: the mean 2~m temperature, the total precipitation and the mean volumetric soil water of the top layer over the 16 days, averaged over each cell.
+\end{itemize}
+The reduction runs on Earth Engine's servers, so only the per-cell tables are exported: eight CSV files, four five-year files for each source, covering 2001--2020.
+
+\section{Locust Dataset Construction}
+The dataset is built in three parts: the anomaly cube of inputs, the labels, and the recent-sightings channels used by some models.
+
+\subsection{Anomaly Cube}
+\texttt{features.py} reads the eight tables into arrays of shape (step, row, column), checks that the MODIS and ERA5-Land step lists are identical, and marks a MODIS value as missing when fewer than 20\% of the cell's pixels are valid. Rainfall is transformed by $\log(1+x)$. For each channel, cell and step of the year, the mean and standard deviation are computed over 2001--2019 only, and are left undefined when fewer than three years are available. Each value is converted to the anomaly of Eq.~(\ref{eq:zscore}), with $\varepsilon$ set to one tenth of the median standard deviation of the channel, clipped to $\pm5$, and missing values are set to zero while the observed-mask channel records them. The result is an array of shape $(T, 6, 28, 24)$ with 460 steps from 2001 to 2020. The input of a forecast is the slice of the 12 steps whose last step ends exactly at the forecast origin; an origin without 12 complete steps of history is not used.
+
+\subsection{Label Builder}
+\texttt{locust\_labels.py} turns the two FAO tables into daily event-count arrays for each target (any stage; hopper or band) and for absences, and stores their cumulative sums, so that the number of events in any cell and date window is obtained by one subtraction. The forecast origins are the ends of the 16-day steps from 2007 to 2021. For each origin and horizon the target window is computed from calendar dates (Section~\ref{sec:locust_labels}), and Algorithm~\ref{alg:labels} assigns each cell a positive, negative or unknown label. Each (origin, horizon) sample is also assigned to the training, validation or test block, or marked as embargoed when its target window straddles a block boundary. \texttt{build\_labels.py} writes the label and mask arrays for both targets and a summary table; Table~\ref{tab:impl_labels} gives the counts for the any-stage target.
+
+\begingroup\setstretch{1.0}\small
+\begin{table}[htbp]
+\centering
+\caption{Known cells in the fixed blocks, any-stage target (from the label summary)}\label{tab:impl_labels}
+\begin{tabular}{|L{2.4cm}|C{1.7cm}|C{2.3cm}|C{2.0cm}|C{2.0cm}|C{2.2cm}|}
+\hline Block & Horizon (days) & Origins & Positive cells & Negative cells & Known share\\ \hline
+Training & 28 & 275 & 2{,}630 & 19{,}616 & 12.0\%\\ \hline
+Validation & 28 & 10 & 671 & 803 & 21.9\%\\ \hline
+Test & 28 & 11 & 377 & 2{,}663 & 41.1\%\\ \hline
+Embargo & 28 & 4 & 279 & 234 & 19.1\%\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\subsection{Recent-Sightings Channels}
+\texttt{sightings.py} computes, for every 16-day input step and cell, three binary values: whether a record of any life stage was made in the cell during the step, whether a hopper or band record was made, and whether the cell was surveyed at all (a record or a confirmed absence). A step covers the days from its start up to, but not including, its end, and the last input step ends at the forecast origin, so a record dated on or after the origin can never enter the inputs. These channels are used only by the models that are labelled as using recent sightings.
+
+\section{Baseline Models}
+All baselines produce a risk map for each sample and are fitted on known cells only. B0 estimates, for every cell and calendar month of the target window, the share of positive labels among known labels, summed over the $3\times3$ neighbourhood and shrunk towards the monthly average:
+\begin{equation}
+\hat p_{m}(i)=\frac{\sum_{j\in N_3(i)} \mathrm{pos}_m(j) + 5\,\bar p_m}{\sum_{j\in N_3(i)} \mathrm{known}_m(j) + 5}.
+\end{equation}
+B1, B2, B2b, S2 and S2b are trained on a table with one row per known cell and sample. B1 uses the six channels of the last step and the sine and cosine of the target month (8 features) and is fitted by logistic regression on standardised features. B2 uses the five anomaly channels of all 12 steps, the last mask and the month encoding (63 features) and is a random forest with a minimum of five samples per leaf. B2b adds the $3\times3$ and $7\times7$ neighbourhood means of the last step's anomalies (73 features) and is a LightGBM model with 300 trees, a learning rate of 0.05 and 15 leaves. S2 and S2b add the 36 recent-sightings values of the 12 steps and two flags that mark a record in the $3\times3$ and $7\times7$ neighbourhood during the last three steps (111 features). The rolling-origin runs use 100 trees in the random forests and the fixed-block runs 300. The persistence rule P has no fitted parameters: with $h_t(i)$ the sightings channel of step $t$ (any stage for the primary target, hopper or band for the breeding target) and weights $w_t=0.5^{\,11-t}$ for $t=0,\dots,11$,
+\begin{equation}
+s(i)=\frac{o(i)+0.2\,\max_{j\in N_3(i)} o(j)}{1.2\sum_t w_t},\qquad o(i)=\sum_{t=0}^{11} w_t\,h_t(i),
+\end{equation}
+so a record in the last step counts twice as much as one in the step before, and a record in a neighbouring cell adds a smaller share.
+
+\section{Neural Models}
+Two neural models are implemented, the ConvLSTM and the per-cell LSTM. Both are trained by the same procedure and evaluated by the same rolling-origin runner.
+
+\subsection{ConvLSTM and Per-Cell LSTM}
+The ConvLSTM cell computes all four gates with one convolution over the concatenation of the input and the previous hidden state, which is equivalent to Eqs.~(\ref{eq:convlstm1})--(\ref{eq:convlstm3}):
+\begingroup\small
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,keywordstyle=\color{black},showstringspaces=false]
+class ConvLSTMCell(nn.Module):
+    def __init__(self, c_in, c_hid, k=3):
+        super().__init__()
+        self.conv = nn.Conv2d(c_in + c_hid, 4 * c_hid, k, padding=k // 2)
+
+    def forward(self, x, state):
+        h, c = state
+        i, f, g, o = torch.chunk(self.conv(torch.cat([x, h], 1)), 4, 1)
+        c = torch.sigmoid(f) * c + torch.sigmoid(i) * torch.tanh(g)
+        h = torch.sigmoid(o) * torch.tanh(c)
+        return h, c
+\end{lstlisting}
+\endgroup
+The network stacks two such cells with 32 and 64 hidden channels, runs them over the 12 input steps starting from zero states, applies dropout to the last hidden state of the second layer, and maps it with a $1\times1$ convolution to three output maps, one per horizon (Figure~\ref{fig:convlstm}). The per-cell LSTM reshapes the input so that each of the 672 cells becomes a separate sequence of 12 steps, runs one LSTM with 32 hidden units shared by all cells, and maps the last hidden state of each cell to three outputs with a linear layer, so it sees time but never a neighbouring cell. Both networks accept the environment-only input (6 channels) or the sightings-and-month input (11 channels), as described in Section~\ref{sec:locust_variants}.
+
+\subsection{Training at a Cut-Off}
+A model is fitted for a cut-off date, which is the forecast origin from which it will be used. Only samples whose target windows ended on or before the cut-off may be used, and each of the three heads receives a label only for such samples; elsewhere its mask is zero. The latest 20\% of these origins (at least three) are held back for early stopping, and training labels whose windows overlap them are removed. The loss is the masked, positive-weighted binary cross-entropy of Eq.~(\ref{eq:loss}), averaged over known cells, with the positive weight capped at 10. Training uses the settings of Table~\ref{tab:locust_cfg} and keeps the weights of the epoch with the best validation PR-AUC.
+
+\subsection{Rolling-Origin Runner}
+\texttt{run\_rolling\_nn.py} takes the target, the model, the input variant and the seed. It sets eight cut-offs, the first origin of each group of six evaluation origins, fits a model at each cut-off (warm-started from the previous one), and uses it for the evaluation origins up to the next cut-off. After each refit it saves the forecasts made so far and the model weights, so that an interrupted run resumes from the last completed refit; this was needed in practice because the computing environment was restarted several times during the long runs. At the end it computes all metrics, the bootstrap intervals and the results by half-year, and writes them with the forecast maps.
+
+\section{Evaluation Harness}
+\texttt{metrics.py} implements every metric of Section~\ref{sec:locust_eval} on known cells only. PR-AUC is the average precision of scikit-learn. The tolerant version treats a known cell as positive when a positive lies in the same or an adjacent cell. Recall at an alert area flags the top $q\%$ of known cells, pooled over all evaluation origins, and counts the share of positive cells among them. The block bootstrap resamples whole forecast origins with replacement, 500 times in the reported runs, and reports the 2.5th and 97.5th percentiles. \texttt{rolling.py} defines the evaluation origins (those whose target windows lie in 2019--2020), the groups of six origins and the training samples allowed at each cut-off, and it is the only place where these sets are created.
+
+\section{Prototype Application}\label{sec:impl_proto}
+The prototype lets a user choose a forecast origin and see the risk maps of the ConvLSTM at the three horizons beside the persistence rule and the recorded outcome. It has two modes. In replay mode it shows the forecast that the rolling-origin evaluation made at that origin, using only labels known at the time. In live mode it loads the exported ConvLSTM weights (the sightings-and-month configuration) and runs the network on the latest 12 input steps, which also works for origins outside the evaluation period, where no outcome is available for comparison. The application is a small web server written with the Python standard library: the page at the root address shows the controls and maps, \texttt{/api/forecast?origin=...} returns the forecast as JSON, and \texttt{/map?origin=...} returns the maps as an image. A static version of the same page, with a set of replay origins, opens in a browser without Python (Figure~\ref{fig:proto}). The prototype is a research demonstration of the locust module, not the integrated dashboard specified in Chapter~\ref{ch:srs}, and it states on screen that the ConvLSTM did not clearly beat persistence.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{Figures/proto_dashboard.png}
+\caption{Static dashboard of the locust prototype: ConvLSTM risk maps at 28, 42 and 56 days (top), persistence maps (middle) and the recorded outcome on known cells (bottom) for a replayed forecast origin}\label{fig:proto}
+\end{figure}
+
+\section{Crop Module Implementation}\label{sec:impl_crop}
+The crop module is implemented end to end for tier~1 evidence (Section~\ref{sec:crop_data}): the wheat cohort, the Sentinel-2 time series, the features, the peer groups, the Isolation Forest scorer, the two baselines, the experiments that need no labels, an inspection tool and a local results explorer. What is not implemented is anything that needs verified Normal or Abnormal labels, because none have been obtained: threshold calibration on real fields, the supervised comparison and the foreign-model baseline.
+
+\subsection{Environment and Files}
+The crop module shares the Python environment, the configuration loader, the index library and the manifest of the locust module, and adds scikit-learn \cite{pedregosa2011} for the Isolation Forest \cite{liu2008}. Sentinel-2 Level-2A data \cite{drusch2012} are reduced to field medians on Google Earth Engine \cite{gorelick2017} and cached as one file per chunk of fields, so that an interrupted export can be restarted. All settings (survey season, window size, composite length, minimum coverage, peer-group levels, trees, seeds) are in \texttt{configs/}, and every run writes its configuration, seeds and manifest identifiers next to its outputs (see Table~\ref{tab:crop_impl_files}).
+
+\begingroup\setstretch{1.0}\footnotesize
+\begin{longtable}{|L{3.9cm}|L{7.1cm}|L{3.0cm}|}
+\caption{Source files of the crop module}\label{tab:crop_impl_files}\\
+\hline File & Purpose & Requirements\\ \hline
+\endfirsthead
+\hline File & Purpose & Requirements\\ \hline
+\endhead
+\texttt{crop/cohort.py}, \texttt{build\_wheat\_cohort.py} & Reads the ADB survey, applies the inclusion and exclusion rules, keeps the exclusion log and writes the cohort with its manifest entry & FR-01, FR-09\\ \hline
+\texttt{ee\_extract\_s2.py} & Earth Engine export of the 3$\times$3 window medians of ten bands for every field, with cloud masking, bilinear resampling to 10~m, 10-day composites and land-cover counts, in 56 restartable chunks & FR-10\\ \hline
+\texttt{common/indices.py} & NDVI, NDRE, GNDVI, NDMI and OSAVI from reflectances & FR-10\\ \hline
+\texttt{crop/features.py} & Quality mask, gap filling, coverage, the eight temporal summaries per variable, missing-data flags and peer-group assignment with fallback & FR-10, FR-11, FR-14\\ \hline
+\texttt{crop/partition.py}, \texttt{common/splits.py} & District-level partitions and the leakage check & FR-15\\ \hline
+\texttt{crop/scorer.py} & Peer normaliser, correlation filter, Isolation Forest scorer (global or per group), threshold selection and metrics, used only when labels exist & FR-11, FR-12, FR-13\\ \hline
+\texttt{crop/synthetic.py} & Controlled anomaly injection into real time series, with known truth & FR-16\\ \hline
+\texttt{run\_crop.py} & Runs the pipeline for one configuration and writes scores, reasons, figures and the run record & FR-12, FR-16, FR-21\\ \hline
+\texttt{crop\_ablations.py}, \texttt{crop\_asof.py}, \texttt{crop\_confounders.py}, \texttt{peer\_size\_study.py} & Ablations, as-of-date scoring, the late-sowing and flood checks, and the peer-group size study & FR-14, FR-16\\ \hline
+\texttt{crop\_inspection.py} & Draws a sample of high, medium and low-score fields to inspect, records outcomes with provenance and computes Precision@k on the inspected fields & FR-13, FR-20\\ \hline
+\texttt{serve\_frontend.py}, \texttt{frontend/} & Local results explorer: aggregate views by district and stage; farm coordinates are not shown & FR-17, FR-19\\ \hline
+\texttt{tests/test\_crop\_methodology.py} & Automated tests of the crop module (Section~\ref{sec:impl_tests}) & FR-15\\ \hline
+\end{longtable}
+\endgroup
+
+\subsection{Wheat Cohort and Exclusion Log}
+\texttt{build\_wheat\_cohort.py} reads the public ADB ground-truth survey for the Rabi 2022--23 season, which holds 136{,}822 records of which 24{,}882 are wheat. The rules of Section~\ref{sec:crop_cohort} are applied in order, and each removal is written to the exclusion log with its reason. After the cohort rules 22{,}139 fields remain (1{,}523 removed because their 3$\times$3 windows overlap another field's, 1{,}220 because the growth stage is unclear). The land-cover check with ESA WorldCover leaves 20{,}525, and the coverage rule (at least 60\% valid in-season composites) leaves the 19{,}919 fields that are scored. The module records the access date of the survey in the manifest. Farm coordinates are treated as private and never leave the local machine.
+
+\subsection{Sentinel-2 Extraction}
+\texttt{ee\_extract\_s2.py} masks each Level-2A image with the scene classification layer and a cloud probability below 40, resamples the 20~m bands bilinearly to 10~m, takes the median over the 3$\times$3 window around each field point, and forms 10-day median composites over the season of the field. It also writes the number of valid pixels and the land-cover counts used by the cohort rules. The export was run once in 56 chunks (about 8 hours) and cached, which gave 462{,}282 field--composite rows for the scored fields.
+
+\subsection{Indices, Features and Peer Groups}
+\texttt{features.py} blanks implausible reflectances and composites with too few valid pixels, fills gaps of at most two composites by linear interpolation, and fills longer gaps with the median of the training peers with a missing-data flag, so that an outlier field never fills its own gap. For each of the 15 variables (ten bands and five indices) it computes the eight temporal summaries of Table~\ref{tab:cropfeat}, which gives 165 features per field. Peer groups follow Section~\ref{sec:crop_peers}: district, season and stage first, then province, season and stage, then season and stage, with a minimum of 15 fields. Of the 104 groups, 92 are at the district level (19{,}624 fields), 10 at the province level (274 fields) and 2 at the season-and-stage level (21 fields).
+
+\subsection{Scorer and Baselines}
+\texttt{scorer.py} expresses every feature relative to its peer group by the robust score of Equation~\ref{eq:peer} (median and interquartile range of the group, with a guard for zero spread; missing-data flags pass through unscaled), drops one feature of every pair with $|r|>0.95$ (132 of 165 features remain), and fits the Isolation Forest of Table~\ref{tab:if_cfg} with 500 trees and five seeds (42, 52, 62, 72, 82). The score of a field is the mean over seeds, and the feature that departs most from its peer group is reported with it as the main reason. The two baselines are the peer-median deviation (the mean absolute robust score of the features) and the NDVI decline rule (the relative fall of NDVI from the season peak to late in the season, minus the median fall of the peer group). The threshold function selects the maximum-F1 cut with a recall tie-break, and refuses to run without labels in both classes; it is exercised only on synthetic labels.
+
+\subsection{Experiment Scripts, Inspection Tool and Explorer}
+The experiments of Section~\ref{sec:crop_conf} that need no labels are scripted: the controlled injection of four anomaly types (delayed development, reduced vigour, premature senescence and within-field patchiness) into real series, the ablations, the as-of-date scoring, the late-sowing and flood checks and the peer-group size study. \texttt{crop\_inspection.py} implements the inspection workflow of FR-20: it draws a sample covering high, medium and low scores, records the outcome of an inspection as a candidate label with the inspector and date, and computes Precision@k on the inspected fields; it has been run only on test data. The local results explorer shows the score distribution, the reasons and the alerts by district and stage. It labels the top 10\% of scores as ``Alert'' (an inspection budget, not a diagnosis), in line with FR-13.
+
+\subsection{Implemented, Deviations and Not Implemented}
+Implemented and run on real data: the cohort and exclusion log, the Sentinel-2 extraction, indices, features, peer groups, the scorer, both baselines, and experiments E6 to E8 without labels. Not implemented: threshold calibration and classification metrics on real fields (need Dataset B), the supervised random forest and the foreign-model baseline of E9, and any use of locust data. Two deviations from Section~\ref{sec:crop} are known. First, a fallback peer group is formed from the fields left over after the finer levels, so that 5 of the 104 groups, holding 42 fields in total, have fewer than 15 fields; the scores of those fields rest on weaker peer statistics, and the effect has not been measured separately. Second, the Isolation Forest is fitted on all scored fields because no labels exist to define a training partition; the district-disjoint partition and its leakage check are implemented and tested but applied only once labels exist.
+
+\section{Test Cases}\label{sec:impl_tests}
+The tests target the places where an error would silently inflate the results: calendar and window arithmetic, leakage between training and evaluation data, the handling of unknown cells, the inputs available at a forecast origin, and the metrics. Small synthetic examples with known answers are used where possible, and a few tests check the real data files (for example that the event totals loaded into the label builder equal those in the CSV files). Table~\ref{tab:testcases} lists every test case of both modules with its purpose and result. Three test functions are run for several inputs each, so the 67 test functions give \testcount{} test runs; \testresult{}
+
+\begingroup\setstretch{1.0}\footnotesize
+\begin{longtable}{|L{0.9cm}|L{6.2cm}|L{5.6cm}|L{1.1cm}|}
+\caption{Test cases of the locust module (TC01--TC55) and the crop module (TC56--TC67)}\label{tab:testcases}\\
+\hline ID & Test case & Expected result & Result\\ \hline
+\endfirsthead
+\hline ID & Test case & Expected result & Result\\ \hline
+\endhead
+\multicolumn{4}{|l|}{Anomaly cube (\texttt{test\_features.py})}\\ \hline
+TC01 & Shapes and alignment of the cube & Steps, channels, rows and columns as configured; MODIS and ERA5-Land steps aligned & \resfeat\\ \hline
+TC02 & Climatology never uses years outside 2001--2019 & Changing a value in a year outside the climatology changes no mean, standard deviation or earlier anomaly & \resfeat\\ \hline
+TC03 & Anomalies are centred on the climatology years & Mean anomaly over the climatology years is close to zero & \resfeat\\ \hline
+TC04 & Missing MODIS values & Value set to 0 and mask set to 0 & \resfeat\\ \hline
+TC05 & Clipping and missing values & All anomalies within $\pm5$; no NaN in the cube & \resfeat\\ \hline
+TC06 & Mismatched step lists & Building the cube is refused & \resfeat\\ \hline
+TC07 & Input window & The last input step ends exactly at the forecast origin & \resfeat\\ \hline
+\multicolumn{4}{|l|}{Calendar, grid, labels and blocks (\texttt{test\_labels.py})}\\ \hline
+TC08 & 16-day calendar & 23 composites per year on MODIS days & \reslab\\ \hline
+TC09 & Last composite of a year & Cut at 1 January & \reslab\\ \hline
+TC10 & Forecast origins & Unique and increasing; 16 days apart except for the short step at the end of a year & \reslab\\ \hline
+TC11 & Target window arithmetic & Window starts 28, 42 or 56 days after the origin and lasts 16 days & \reslab\\ \hline
+TC12 & Grid shape & 28 rows and 24 columns & \reslab\\ \hline
+TC13 & Point to cell (several points) & Each point falls in the expected row and column & \reslab\\ \hline
+TC14 & Points outside the box (several points) & No cell is returned & \reslab\\ \hline
+TC15 & Cell corner and point inside it & Same cell & \reslab\\ \hline
+TC16 & Corner not on the grid & Rejected with an error & \reslab\\ \hline
+TC17 & Block assignment & Windows inside a block get that block & \reslab\\ \hline
+TC18 & Blocks & Disjoint and in time order & \reslab\\ \hline
+TC19 & Leakage between blocks & No training label window reaches validation or test; no validation window reaches test & \reslab\\ \hline
+TC20 & Embargo & Every window that straddles a boundary is removed & \reslab\\ \hline
+TC21 & Window edges & Windows are half-open: an event on the end date is excluded & \reslab\\ \hline
+TC22 & Positive and absence in one cell & Positive wins; an absence alone gives a negative & \reslab\\ \hline
+TC23 & Breeding target & A cell with only adult records is not a breeding positive & \reslab\\ \hline
+TC24 & Horizons & The three horizons use different windows & \reslab\\ \hline
+TC25 & Region mask & Labels outside the mask are unknown & \reslab\\ \hline
+TC26 & Label invariants & Every positive is known; labels and masks are 0 or 1 & \reslab\\ \hline
+TC27 & Real data totals & Event totals in the label builder equal those in the FAO CSV files & \reslab\\ \hline
+TC28 & Real record & A known record lands in the expected cell and window & \reslab\\ \hline
+\multicolumn{4}{|l|}{Metrics and baselines (\texttt{test\_metrics\_and\_models.py})}\\ \hline
+TC29 & Perfect ranking & PR-AUC and best F1 equal 1 & \resmet\\ \hline
+TC30 & Unknown cells & Changing predictions at unknown cells changes no metric & \resmet\\ \hline
+TC31 & Recall at alert area & Counts the top $q\%$ of known cells & \resmet\\ \hline
+TC32 & Tolerant metrics & A forecast next to a positive is credited & \resmet\\ \hline
+TC33 & Brier score & Equals the hand-computed value & \resmet\\ \hline
+TC34 & Block bootstrap & Deterministic for a seed; interval brackets the estimate & \resmet\\ \hline
+TC35 & Samples & Each sample has one block and valid labels & \resmet\\ \hline
+TC36 & Inputs and origins & No input extends past its origin; training origins precede validation & \resmet\\ \hline
+TC37 & B0 prior & A probability map with a sensible mean & \resmet\\ \hline
+\multicolumn{4}{|l|}{Rolling-origin protocol (\texttt{test\_rolling.py})}\\ \hline
+TC38 & Training labels at each evaluation origin & Every training label was fully observed before the origin & \resrol\\ \hline
+TC39 & Evaluation set & Lies inside 2019--2020; groups partition it & \resrol\\ \hline
+TC40 & Evaluation labels & Never in the training set of their own group & \resrol\\ \hline
+TC41 & Cut-off & Windows ending after the cut-off are excluded & \resrol\\ \hline
+\multicolumn{4}{|l|}{Recent sightings (\texttt{test\_sightings.py})}\\ \hline
+TC42 & Record on the origin date & Not in the step that ends at the origin & \ressig\\ \hline
+TC43 & Sightings channels & Any stage, hopper or band, and surveyed are kept apart & \ressig\\ \hline
+TC44 & Persistence ranking & Recent records above old ones, cells without records lowest & \ressig\\ \hline
+TC45 & Real sightings & Aligned with the input steps & \ressig\\ \hline
+\multicolumn{4}{|l|}{Neural models (\texttt{test\_nn\_models.py})}\\ \hline
+TC46 & Parameter count & 265{,}539 parameters for the ConvLSTM with six input channels & \resnn\\ \hline
+TC47 & Output shape (both networks) & Three maps of $28\times24$ per sample & \resnn\\ \hline
+TC48 & Masked loss & Unknown cells contribute nothing & \resnn\\ \hline
+TC49 & ConvLSTM cell & Constant input gives a spatially constant output away from the borders & \resnn\\ \hline
+TC50 & Fitting at a cut-off & No label whose window ends after the cut-off is used & \resnn\\ \hline
+TC51 & Input variants & 6, 9 and 11 channels; no sighting dated on or after the origin & \resnn\\ \hline
+\multicolumn{4}{|l|}{Prototype (\texttt{test\_prototype.py})}\\ \hline
+TC52 & Live forecast & Three finite maps with values in $[0,1]$; persistence map valid & \resproto\\ \hline
+TC53 & Replay forecast & Matches the stored rolling-origin forecast & \resproto\\ \hline
+TC54 & Origin outside the evaluation period & Replay falls back to live mode & \resproto\\ \hline
+TC55 & Web application & Serves the page, the JSON forecast and a PNG map; rejects an unknown origin & \resproto\\ \hline
+\multicolumn{4}{|l|}{Crop module: preprocessing and features (\texttt{test\_crop\_methodology.py}, \texttt{test\_verification.py})}\\ \hline
+TC56 & Vegetation indices on reflectances with known answers & NDVI, NDRE, GNDVI, NDMI and OSAVI equal the hand-computed values; zero denominator gives NaN & \rescrop\\ \hline
+TC57 & Quality mask & Implausible reflectances and composites with too few valid pixels are blanked and counted & \rescrop\\ \hline
+TC58 & Short gaps & Gaps of up to two composites are interpolated; a gap of three is left open & \rescrop\\ \hline
+TC59 & Long gaps & Filled with the median of the training peers, not from a non-training outlier; the missing-data flag is set & \rescrop\\ \hline
+TC60 & Composites outside the field's season & Ignored in the features and in the coverage & \rescrop\\ \hline
+TC61 & Temporal summaries on a synthetic curve & Maximum, day of maximum, green-up and senescence slopes and largest rise and fall equal the hand-checked values & \rescrop\\ \hline
+\multicolumn{4}{|l|}{Crop module: peers, partitions and scorer (\texttt{test\_crop\_methodology.py}, \texttt{test\_verification.py})}\\ \hline
+TC62 & Peer-group fallback & A district with too few fields falls back to the province-level group & \rescrop\\ \hline
+TC63 & Peer normalisation & Missing-data flags pass through unscaled; zero spread gives no blow-up of the scores & \rescrop\\ \hline
+TC64 & District-disjoint partition with labels & Held-out districts never occur in training; without labels all fields are training fields and the mode is recorded & \rescrop\\ \hline
+TC65 & Groups never cross partitions & No group is split between training and evaluation; a violation raises a leakage error & \rescrop\\ \hline
+TC66 & Deterministic Isolation Forest & The same seed gives identical scores; the per-group variant scores every field & \rescrop\\ \hline
+TC67 & Threshold selection & Maximum F1 with the recall tie-break; refused when labels contain one class only & \rescrop\\ \hline
+\end{longtable}
+\endgroup
+
+\section{Conclusion}
+The locust module is implemented as a set of small, tested Python modules that run on a laptop-class CPU, from the SQL queries that retrieve the FAO records to a prototype that displays the forecasts. The tests concentrate on leakage and on the handling of unknown cells, because errors there would make the results look better than they are. Chapter~\ref{ch:results} reports what this implementation produced.

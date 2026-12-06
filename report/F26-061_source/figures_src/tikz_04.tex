@@ -1,0 +1,31 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}
+\draw[rounded corners=3pt,thick,fill=white] (0,0) rectangle (13.6,6.2);
+\draw[fill=gray!25] (0,5.5) rectangle (13.6,6.2); \node[font=\footnotesize,anchor=west] at (0.3,5.85) {AgriWatch dashboard --- S3 Evidence and data (wireframe)};
+\draw[fill=white] (0.3,2.0) rectangle (8.6,5.2); \node[font=\footnotesize,anchor=north west] at (0.4,5.1) {Source manifest};
+\node[font=\scriptsize,align=left,anchor=north west] at (0.4,4.7) {Source $\mid$ licence $\mid$ access date $\mid$ status\\ FAO catalogue $\mid$ CC BY 4.0 $\mid$ verified\\ FAO Locust Hub archive $\mid$ research use $\mid$ pending\\ ADB survey $\mid$ open $\mid$ verified\\ Wheat surveillance data $\mid$ by request $\mid$ pending};
+\draw[fill=white] (8.9,2.0) rectangle (13.3,5.2); \node[font=\footnotesize,anchor=north west] at (9.0,5.1) {Evidence tiers};
+\node[font=\scriptsize,align=left,anchor=north west] at (9.0,4.7) {Locust: rolling-origin 2019--2020 evaluation\\ Crop tier 1: ranking feasibility $\square$\\ Crop tier 2: binary screening $\square$\\ Crop tier 3: generalisation $\square$};
+\draw[fill=white] (0.3,0.3) rectangle (8.6,1.8); \node[font=\footnotesize,anchor=north west] at (0.4,1.7) {Experiments};
+\node[font=\scriptsize,align=left,anchor=north west] at (0.4,1.35) {Experiment $\mid$ model $\mid$ metric $\mid$ seeds $\mid$ configuration id};
+\draw[fill=white] (8.9,0.3) rectangle (13.3,1.8); \node[font=\footnotesize,align=center] at (11.1,1.05) {Export tables and figures\\ (with configuration and manifest)};
+\end{tikzpicture}
+\end{document}

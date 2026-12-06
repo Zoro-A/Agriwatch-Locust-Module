@@ -1,0 +1,18 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{sdgA}{HTML}{DDA63A}
+\begin{document}
+\begin{tikzpicture}[
+  tile/.style={rounded corners=3pt, minimum width=4.4cm, minimum height=1.5cm, text=white, align=center, font=\normalsize},
+  note/.style={draw=black!45, rounded corners=3pt, text width=7.6cm, align=left, font=\footnotesize, inner sep=5pt},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!70}]
+\node[draw=black!60, rounded corners=3pt, fill=gray!10, text width=7.6cm, align=center, inner sep=6pt] (aw) at (0,2.6)
+  {AgriWatch: earlier warning of locust breeding and abnormal wheat development from free satellite and climate data};
+\node[tile, fill=sdgA] (t2) at (0,0.6) {SDG 2\\ Zero Hunger};
+\node[note, below=3mm of t2] {Target 2.4: resilient agricultural practices. Earlier, targeted locust survey and wheat-field inspection protect staple crops.};
+\draw[arr] (aw.south) -- (t2.north);
+\end{tikzpicture}
+\end{document}

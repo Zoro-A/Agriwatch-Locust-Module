@@ -1,0 +1,295 @@
+%=====================================================================
+\chapter{Experimental Results and Discussion}\label{ch:results}
+Results from the FYP-I experiments are set out here, together with an account of what they mean. The Locust Risk Module is dealt with first. For the configurations actually run, its results address the first research question (RQ1) and cover experiments E1, E2, E4 and E5 of Table~\ref{tab:experiments}. They include the pre-registered follow-up of Section~\ref{sec:res_prereg}, in which three further models were fixed in writing before they were run, and in which settings were then tuned on an earlier development period and tested once. Results for the Crop Abnormality Screening Module follow in Section~\ref{sec:res_crop}. These cover E6 to E8 in label-free form, rest entirely on evidence of tier 1 or on controlled tests, and speak to the third research question (RQ3) only partially. A script generated the locust tables from the project's result files. The crop tables, by contrast, were taken from the crop notebook's result files, although in both cases rerunning the experiments will regenerate every figure reported.
+
+\section{Experimental Setup}
+Section~\ref{sec:locust_split} describes the protocol, and the experiments adhere to it. Rolling-origin forecasts form the main evaluation. There are 45 forecast origins for each horizon, the target windows all fall in 2019--2020, scoring follows time order, and at eight cut-offs each model is refitted using only those labels whose target windows had already ended at that point. Survey-confirmed absences supply the negative examples (strategy N1). Cells whose status is unknown enter neither training nor scoring. Presence at any life stage is the primary target; presence at the breeding stage, meaning hoppers or bands, is the secondary one. Comparison rests on PR-AUC over known cells. Prevalence, the value obtained by ranking at random, provides the reference point against which each score is read, and 95\% intervals are obtained from a block bootstrap over forecast origins based on 500 resamples. Table~\ref{tab:ladder} lists the models. For the neural models, two input variants were used, as set out in Section~\ref{sec:locust_variants}. The 95\% intervals belong to single runs; a model run with several seeds is summarised by the mean and standard deviation over its seeds.
+
+The runs were made in two stages. In the first, every baseline and the environment-only neural models were run once, with seed 0, and the ConvLSTM with sightings and month input was run with three seeds; these runs used two CPU cores and the settings of Table~\ref{tab:locust_cfg}. In the second, which followed the mid-term evaluation, the pre-registration of Section~\ref{sec:locust_prereg} was written and committed before any new model was trained. It completed the seeds of the first design (three seeds of the per-cell LSTM and of the ConvLSTM with sightings and month for both targets), added the ConvGRU, the small U-Net and the persistence-residual ConvLSTM with three seeds each (Wave B), and then tuned the settings of three models on 2015--2016 and ran the chosen settings once on 2019--2020 with five seeds (Wave C). These runs used two NVIDIA T4 GPUs; GPU arithmetic is not bit-identical to CPU arithmetic, so a seed run on the two kinds of hardware can give slightly different numbers. No setting of any model was chosen on the 2019--2020 results.
+
+\section{Locust Module: Any-Stage Target}
+For the primary target, results are reported in several forms: for all models, across seeds, through operational metrics, broken down by period, and as a single illustrative forecast. Whether any model beats the persistence rule is decided in Section~\ref{sec:res_prereg}.
+
+\subsection{All Models}
+Rolling-origin PR-AUC for the primary target, for every model, appears in Table~\ref{tab:res_any} and Figure~\ref{fig:res_bars}. At each of the three horizons, prevalence stands at about 0.37. In the table, a dagger marks an interval that lies wholly above prevalence, and a model run with several seeds is given as its mean and standard deviation over the seeds. In the figure, whiskers show the 95\% block-bootstrap interval of single runs, or one standard deviation over seeds for B3 and M with sightings and month, R and R$^*$; the dashed line is the prevalence, the score of a random ranking.
+
+\input{results/res_any.tex}
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=0.95\textheight]{Figures/ch9_any_bars.pdf}
+\caption{Rolling-origin PR-AUC for the any-stage target at 28, 42 and 56 days}\label{fig:res_bars}
+\end{sidewaysfigure}
+
+The table supports five points. At every horizon, the classical models fed only environmental anomalies (B0 to B2b) fall below random ranking, their PR-AUC lying between 0.27 and 0.32. Neural models given the same environmental inputs fare better than those classical models, yet remain near random ranking: scores run from 0.35 to 0.39 for the ConvLSTM and from 0.40 to 0.41 for the per-cell LSTM, and for both models the intervals contain the prevalence. Ahead of all the models of the first runs at 28 and 42 days sits a rule that uses recent sightings and nothing else. This persistence rule reaches a PR-AUC of 0.53 at 28 days, and its interval lies wholly above prevalence. Learned models that must find the value of the sightings by themselves do not overtake it once sightings are added to them. With sightings included, the tree ensembles obtain 0.31 to 0.42, and the per-cell LSTM, the ConvLSTM, the ConvGRU and the U-Net with sightings and month average 0.40 to 0.46 over their seeds, with or without tuned settings. Only the two models that start from the persistence map and learn a correction to it score above persistence on average: R reaches 0.53, 0.49 and 0.46 with its default settings, and R$^*$, with the settings chosen on 2015--2016, 0.55, 0.52 and 0.50.
+
+\subsection{Variation Across Seeds}
+The three seeds run for the main ConvLSTM configuration are shown in Table~\ref{tab:res_seeds}. They differ considerably. PR-AUC at 28 days spans 0.389 to 0.495. That spread of about 0.1 is roughly the size of the gap separating the mean from the persistence rule. Even the strongest seed, at 0.495, stays below persistence at 28 days (0.526), although it moves above it at 42 and 56 days; the weakest seed sits near prevalence at every horizon. A lone seed, in other words, might have made the ConvLSTM appear either competitive with persistence or wholly without skill. Averaging over three seeds gives the more defensible picture, and on that average the model trails persistence at 28 and 42 days and matches it at 56 days. The same spread is the reason why the pre-registered rule of Section~\ref{sec:res_prereg} judges every model by the mean over its seeds and by the forecast obtained by averaging the risk maps of all its seeds (the seed ensemble), never by its best seed.
+
+\input{results/res_seeds.tex}
+
+\subsection{Alert-Area and Spatially Tolerant Metrics}\label{sec:res_any_ops}
+For the 28-day horizon, Table~\ref{tab:res_ops} sets out three further quantities: how many of the positive cells are captured when the flagged set is restricted to the 10\% of known cells assigned the highest predicted risk, the spatially tolerant forms of the metrics, and the Brier score. In a 10\% alert area, random ranking would capture 10\% of positives. The classical environment-only models capture only 3\% to 7\%, which is worse than random. Persistence captures 17\%, rising to 35\% if a positive counts when it lies in a cell next to a flagged one, and among the models of the first runs it again ranks first. Averaged over their seeds, the neural models with sightings and month capture 9\% to 16\%. R and R$^*$ capture 17\% and 18\% per seed, level with persistence; the seed ensemble of R$^*$ captures 21\% at 28 and 42 days and 20\% at 56 days, against 17\%, 16\% and 14\% for persistence, and its Brier score is 0.233 to 0.249 against 0.266 to 0.307. Scores for all models rise under the tolerant metrics, indicating that many errors are near misses, but the ordering of the models is unchanged.
+
+\input{results/res_ops.tex}
+
+\subsection{Results by Period}
+Pooled scores conceal substantial variation from one period to another (Table~\ref{tab:res_period}). During the second half of 2019, when the upsurge was at its peak, positives made up 87\% of known cells. Every model in the table then scores between 0.80 and 0.93, a range that reveals little. The second half of 2020 presents the opposite picture: positives account for just 3\% of known cells, and no score exceeds 0.12. In the first half of 2019 the highest score belongs to the LightGBM model with sightings (0.75), followed by R$^*$ (0.74) and R (0.73), all well above persistence (0.53), whereas the environment-only neural models fall well short of prevalence, recording 0.22 and 0.30 against 0.33. Logistic regression leads in the first half of 2020, with 0.50, and there R$^*$ (0.40) is slightly below persistence (0.44). Leadership changes from period to period; no model holds it throughout, and the advantage of R$^*$ over persistence in the pooled score comes mainly from the first half of 2019, when the upsurge was building.
+
+\input{results/res_period.tex}
+
+A further point emerges from this breakdown. Pooled PR-AUC rewards more than accurate ranking of cells within a period. A model also gains if it assigns higher risk during periods in which positives happen to be common. Although the environment-only neural models outscore the classical environment-only models in the pooled table, they trail them in each half-year taken separately. Part of their pooled score, it therefore appears, is earned by tracking how activity varies with the season, rather than by identifying which cells are positive.
+
+\subsection{Example Forecast}
+Forecasts for the 28-day horizon issued at the origin of 6 April 2020 are displayed in Figure~\ref{fig:res_maps}, alongside the outcome that was recorded. The target window begins on 4 May 2020. Among the 672 cells, a label is known for 267 in that window, and 143 of those are positive. High risk is spread by the environment-only ConvLSTM across much of the region. Both the ConvLSTM with sightings and month and the persistence rule instead place risk in a small number of areas near recent records. R$^*$ keeps the persistence pattern but spreads moderate risk over a broader band in the centre of the region, where many of the positive cells of the outcome lie; several positive cells in the north and east are still marked as low risk by every forecast. In reading order, the panels show the environment-only ConvLSTM, the ConvLSTM with sightings and month (seed 1), the persistence rule, the five-seed R$^*$ ensemble and the recorded outcome (red: positive, blue: confirmed absence, grey: unknown); each map has its own colour scale, and the axes give longitude and latitude in degrees.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[scale=1.0]{Figures/ch9_maps_p1.pdf}\hspace{0.02\textwidth}%
+\includegraphics[scale=1.0]{Figures/ch9_maps_p2.pdf}\hspace{0.02\textwidth}%
+\includegraphics[scale=1.0]{Figures/ch9_maps_p3.pdf}\\[2mm]
+\includegraphics[scale=1.0]{Figures/ch9_maps_p4.pdf}\hspace{0.02\textwidth}%
+\includegraphics[scale=1.0]{Figures/ch9_maps_p5.pdf}
+\caption{Example forecasts at the origin of 6 April 2020 (28-day horizon)}\label{fig:res_maps}
+\end{figure}
+
+\section{Locust Module: Pre-Registered Follow-Up}\label{sec:res_prereg}
+After the mid-term evaluation no neural model had beaten the persistence rule. Rather than trying models until one did, the follow-up was fixed in writing before it was run (Section~\ref{sec:locust_prereg}): which models, which settings, which seeds, and the rule that decides whether a model beats persistence. This section reports the follow-up in the order in which it was run.
+
+\subsection{Default Settings (Wave B)}
+The ConvGRU (G), the small U-Net (U) and the persistence-residual ConvLSTM (R) were run with the settings of the ConvLSTM, three seeds each. G and U score like the ConvLSTM, 0.41 to 0.45 on average, below persistence at 28 days. R is above persistence at every horizon on average over its seeds, and its seed ensemble is 0.045, 0.069 and 0.077 above persistence at 28, 42 and 56 days (Table~\ref{tab:res_rule}). With the twelve comparisons planned for this wave the Holm-corrected $p$-values of R were 0.71, 0.088 and 0.084, above the threshold of 0.05, so under the rule no model of Wave B beats persistence, and R was reported as promising rather than as better. In the final family of 21 comparisons used below, the corrected values of R are 1.000, 0.136 and 0.126.
+
+\subsection{Tuning on a Development Period (Wave C)}
+Wave C asked whether better settings would help, without using the 2019--2020 test to choose them. R, M and G were each run with 32 configurations, the combinations of two widths, two depths, two training lengths, two learning rates and two loss functions (Table~\ref{tab:locust_grid}), with two seeds each, on a development period whose target windows lie in 2015--2016 and with training labels from 2008 that had ended by each cut-off. For each model the configuration with the best development score was chosen and committed before any tuned model was run on 2019--2020. Table~\ref{tab:res_wavec} gives the result of the selection, as PR-AUC averaged over the three horizons and two seeds (the development prevalence is 0.229); the default setting \texttt{s2-short-hi-bce} is the one used in Wave B.
+
+\input{results/res_wavec.tex}
+
+The default setting of Waves A and B ranked 25th, 28th and 15th of 32 on the development period, and for all three models the chosen setting is the wider network (64 and 128 channels) with the lower learning rate. The gains are partly selection noise: each factor on its own moved the development score by only 0.01 to 0.03, about the same as the standard deviation between two seeds of one configuration, so the best of 32 configurations is likely to look better on the development period than it will on new data.
+
+\subsection{Final Test of the Tuned Models}
+The three chosen configurations, R$^*$, M$^*$ and G$^*$, were run once on 2019--2020 with five seeds each and scored with the pre-registered rule, which now covers seven models at three horizons. Table~\ref{tab:res_rule} gives every comparison of the rule of Section~\ref{sec:locust_prereg}, and Figure~\ref{fig:res_rule} shows the difference between each seed ensemble and persistence with its 95\% paired block-bootstrap interval, not corrected for multiple comparisons; a filled marker means that the model beats persistence at that horizon under the rule.
+
+\input{results/res_rule.tex}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[max width=\linewidth]{Figures/ch9_rule.pdf}
+\caption{Difference in PR-AUC between each seed ensemble and persistence, any-stage target}\label{fig:res_rule}
+\end{figure}
+
+R$^*$ beats persistence at all three horizons under the rule. Its seed mean is above persistence at each horizon (0.545, 0.515 and 0.499 against 0.526, 0.470 and 0.430), its seed ensemble scores 0.604, 0.576 and 0.551, and in none of the 1{,}000 bootstrap resamples did the ensemble score at or below persistence, so the one-sided $p$-value is below 0.001 at every horizon and remains below 0.05 after the Holm correction over 21 comparisons. It therefore beats persistence overall, which the rule defines as at least two of three horizons. It is the only model that does. M$^*$ and G$^*$ did not keep their gains on the development period: their seed means are below persistence at 28 and 42 days, and none of their corrected $p$-values is below 0.885.
+
+Table~\ref{tab:res_rstar} shows the five seeds of R$^*$. They are less spread than those of the ConvLSTM, but one seed (0.485 at 28 days) is still below persistence, and the interval of every single seed overlaps the interval of persistence. The decision therefore rests on the paired comparison of the seed ensemble on the same forecast origins, not on single runs. Two further checks were made after the decision and are reported as description only. First, an ensemble of five seeds could win simply because it averages more maps than the three-seed ensembles of Wave B; every one of the ten possible ensembles of three of the five seeds of R$^*$ also scores above persistence at all three horizons (0.545 to 0.620 at 28 days, 0.525 to 0.587 at 42 days and 0.514 to 0.558 at 56 days). Second, the ensemble is also better calibrated than persistence and captures more positives in a 10\% alert area (Section~\ref{sec:res_any_ops}).
+
+\input{results/res_rstar.tex}
+
+\section{Locust Module: Breeding-Stage Target}
+Prevalence for the secondary target, a record of hoppers or bands, is about 0.17 (Table~\ref{tab:res_breeding}). This target is reported descriptively only: no decision rule is applied to it and no setting was tuned for it. Once again the classical environment-only models score below random ranking, at 0.11 to 0.15, while the tree ensembles with sightings cluster at or below that level. Persistence obtains 0.37, 0.29 and 0.24 at 28, 42 and 56 days respectively. Only at 28 days, however, does its interval lie entirely above prevalence. In Table~\ref{tab:res_breeding}, a dagger marks an interval that lies wholly above prevalence, and a model run with several seeds is given as its mean and standard deviation over the seeds.
+
+\input{results/res_breeding.tex}
+
+Here the environment-only neural models behave differently from the any-stage case: their point estimates exceed prevalence. At all horizons the ConvLSTM scores between 0.24 and 0.26, with intervals whose lower ends approach prevalence. The per-cell LSTM records 0.20 at 28 days and 0.34 and 0.35 at 42 and 56 days. At those two longer horizons its intervals lie wholly above prevalence, and its point estimates exceed those of persistence, which are 0.29 and 0.24. Caution is required. These runs used one seed, the intervals for the per-cell LSTM and for persistence overlap, and the any-stage experiments demonstrated how far one seed can shift a score. What is reported here is therefore a lead for FYP-II to examine with additional seeds, not a settled finding. Even so, no other experiment produced a case in which a model restricted to environmental inputs outperformed persistence, and the pattern accords with the underlying ecology. Hoppers and bands arise where eggs were laid following rain, and that is precisely the signal carried by the soil-moisture and rainfall channels. Adults and swarms, by contrast, may arrive from somewhere else. Among the models with sightings and month, which were all run with three seeds, R is again the strongest (0.43, 0.36 and 0.32), above persistence at every horizon, and G is above persistence at 42 and 56 days; the per-cell LSTM and the U-Net are at or below persistence.
+
+\section{Locust Module: Fixed Development Blocks}
+The rolling-origin protocol was not the first evaluation used. Earlier, baselines were fitted on the training block, in which target windows fall in 2008--2019, and scored once against the validation block covering January to June 2020. Those figures appear in Table~\ref{tab:res_val}. On the any-stage target, all baselines fell between 0.40 and 0.55, against a prevalence of 0.44 to 0.46. On the breeding-stage target they fell between 0.06 and 0.12, against a prevalence of about 0.10. This is consistent with what rolling-origin evaluation later showed, namely that the environment-only baselines possess little skill. Because the validation block contains only 10 origins for each horizon, it does not serve as the main evaluation.
+
+\input{results/res_val.tex}
+
+\section{Assessment Against the Success Criteria}\label{sec:res_assess}
+Two criteria were fixed in advance, and both are applied here as written. Section~\ref{sec:locust_eval} records the first, the success criterion, which was settled before any ConvLSTM result was available: an advantage for the ConvLSTM would be shown only if, for at least two of the three horizons, its rolling-origin PR-AUC surpassed both the persistence rule and the better of B2 and B3 by a margin exceeding the bootstrap interval. No ConvLSTM configuration satisfies that test, with default or tuned settings. At every horizon, the environment-only ConvLSTM falls below persistence and below the per-cell LSTM alike. Averaged over three seeds, the ConvLSTM with sightings and month falls below persistence at 28 and 42 days and draws level at 56 days; at every horizon its intervals overlap those of persistence and those of the per-cell LSTM. 
+
+The second is the decision rule of the pre-registration (Section~\ref{sec:locust_prereg}), which applies to every model of the follow-up. R$^*$ meets it at all three horizons, and no other model meets it at any horizon. The two criteria differ in one respect that matters for R$^*$: the first compares the intervals of separate models, whereas the rule compares two forecasts of the same origins with a paired bootstrap, which is the appropriate test when both models forecast the same events. Read as a comparison of separate intervals, the first criterion would not be met by R$^*$ either, because the intervals of its single seeds overlap that of persistence. The answer to RQ1 is therefore that a plain ConvLSTM did not demonstrate an advantage over the persistence rule on the 2019--2020 invasion, and that a ConvLSTM that learns a correction to the persistence map did, under the pre-registered rule.
+
+\section{Discussion}
+Three matters are taken up below: the reasons why persistence is not beaten by most neural models and why R$^*$ beats it, the place of these findings alongside published work, and what the findings do establish.
+
+\subsection{Why Most Neural Models Do Not Beat Persistence}
+The data themselves offer several explanations of why the plain networks fall short. To begin with, environmental anomalies provide little that can be used for the any-stage target in this region. Within the training block, the rainfall anomaly at the final input step has a ROC-AUC of 0.62 for the 28-day label, while the corresponding figure for the NDVI anomaly is 0.50, equivalent to chance. Positives are also scarce in the training years. Between 2008 and 2018 the box contains 1,291 positive cell-steps across all life stages, and only 63 for hoppers or bands. Nor does the 2019--2020 upsurge resemble the preceding years, leaving a model fitted on those years with little relevant material from which to learn. The upsurge itself lasted for months. Recent records of locusts are consequently a reliable indication of where later records will occur, and persistence exploits exactly that indication without needing to learn it. A network given the sightings must learn that rule from a few hundred correlated origins. Finally, origins close together in time are strongly correlated and the records themselves are heavily clustered. Independent events are therefore few in effective terms, and intervals around every comparison are wide. The validation block illustrates how unstable even the value of recent sightings can be: there, cells with a record during the previous three steps were positive in 42\% of cases, against 47\% for other known cells, so recent sightings conferred no advantage in that period.
+
+\subsection{Why the Persistence-Residual Model Does}
+R$^*$ is given the persistence map as an input and starts from it: at initialisation its forecast is exactly a calibrated version of persistence, and training can only add a correction. It therefore does not have to rediscover the strongest signal in the data, and its training data are spent on what persistence misses, such as the spread of risk to cells next to recent records (Figure~\ref{fig:res_maps}). Two observations limit what this shows. Its advantage comes mainly from the first half of 2019, when the upsurge was building, and in 2020 it is slightly below persistence (Table~\ref{tab:res_period}). And R was included in Wave C because it was the best model of Wave B on the same 2019--2020 period, so the final test of R$^*$ is not fully independent of that period; this was stated in the pre-registration before Wave C was run. The tuned settings were chosen on 2015--2016 only, and the fact that tuning did not help M or G shows that a good development score alone does not guarantee a gain.
+
+\subsection{Comparison with the Literature}
+Published studies reviewed in Chapter~\ref{ch:lr} point in the same direction. In PLAN~\cite{tabar2021}, report history supplied most of the skill. Removing it reduced the F1 score from 0.79 to 0.62, and the horizon considered was only one to four days. AgriWatch works at four to eight weeks, and there too the history of reports, in the form of the persistence rule, is the strongest single source of skill. EarthNet2021~\cite{requena2021} reported that deep models could outperform a persistence baseline on its main test sets, but not on its full seasonal-cycle test. The HKO-7 benchmark~\cite{shi2017} likewise showed that a convolutional recurrent network does not beat a non-learned method as a matter of course. Here, too, a convolutional recurrent network beats persistence only when it is built on top of it. High scores reported elsewhere for locust presence require care in interpretation. G\'omez et al.~\cite{gomez2019} and the base paper~\cite{yusuf2024} quantify different things, on different data: presence separated from comparison locations at the moment of observation in one case, and breeding-ground prediction in Africa, using their own labels, in the other. Neither figure can be placed directly beside a forecast made four to eight weeks in advance and assessed against absences confirmed by survey.
+
+\subsection{What the Results Establish}
+The results show that, on one upsurge in one region, the plain ConvLSTM and the other networks tested did not beat an elementary rule based on recent sightings, and that a ConvLSTM that learns a correction to that rule did, by 0.08 to 0.12 in PR-AUC, under a decision rule fixed before it was run. They do not show that R$^*$ would beat persistence in a quieter period, for the breeding stage or in operation. The results also establish the worth of the evaluation design. Had persistence been omitted, the ConvLSTM with sightings would have presented as a success, because its PR-AUC exceeds prevalence at every horizon. Had only one seed been run, the best of them might have been the figure reported. Had no rule been written down in advance, tuning could have continued until a model happened to win. Had rolling-origin forecasts and masked labels not been used, leakage, or the treatment of unknown cells as negatives, could have yielded far higher figures. The principal contributions of the locust module to date are therefore the open dataset, labels that admit three values, and a protocol that controls leakage, together with a pre-registered model that improves on the persistence rule over the 2019--2020 invasion and the breeding-stage lead that FYP-II will put to the test.
+
+\section{Limitations of the Results}\label{sec:res_limits}
+Several restrictions attach to these findings. They derive from a single upsurge in a single region, from records that are clustered and that also reflect the movements of surveyors. Negatives have been drawn solely from survey-confirmed absences (N1), so the influence of the strategy for selecting negative examples (RQ2) remains unknown. The neural models of the follow-up have three or five seeds, but the environment-only neural runs, including the per-cell LSTM that leads on the breeding-stage target, still have one. To fit within the CPU time available, the settings of the first runs had to be scaled back from the initial plan, and the later runs used GPUs, which do not reproduce CPU runs exactly. R$^*$ was tuned on 2015--2016, but R was selected for tuning because of its 2019--2020 result, so its final test is not fully independent of that period, and its advantage is concentrated in the first half of 2019. No untouched test set survives, because the rolling-origin period overlaps both the validation and the test blocks, and the climatology incorporates input data from 2019. Models that use sightings, R and R$^*$ included, rest on an assumption that may fail in operation, namely that records are present in the database when the forecast origin is reached. Part of India, as well as part of Pakistan, lies inside the study box. Neither the event lead time nor the calibration curves described in Section~\ref{sec:locust_eval} has yet been calculated.
+
+\section{Crop Module Results}\label{sec:res_crop}
+The public ADB survey for Rabi 2022--23 provided the data on which the crop module was run. Not one field carries a verified Normal or Abnormal label. Every result reported in this section is accordingly evidence of tier 1, in the sense of anomaly-ranking feasibility set out in Section~\ref{sec:crop_data}, or else a controlled test in which synthetic truth is known. None amounts to an accuracy figure for wheat under real stress. E6 to E8 were carried out in the label-free form described below. E9 was not carried out. One notebook generates all the numbers from the project's result files (\texttt{results/experiments/}).
+
+\subsection{Wheat Cohort and Exclusion Log}
+After each rule of Section~\ref{sec:crop_cohort} is applied, Table~\ref{tab:crop_funnel} records the cohort size that remains, together with the grounds for each exclusion.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{Wheat cohort and exclusion log (tier 1)}\label{tab:crop_funnel}
+\begin{tabular}{|L{6.0cm}|C{1.7cm}|L{6.3cm}|}
+\hline Stage & Fields & Removed (reason: count)\\ \hline
+ADB survey records, Rabi 2022--23 and Kharif 2023 & 136{,}822 & \\ \hline
+Wheat records & 24{,}882 & \\ \hline
+After cohort rules & 22{,}139 & overlapping 3$\times$3 windows 1{,}523; unclear stage 1{,}220\\ \hline
+After land-cover check (at least 6 of 9 cropland pixels) & 20{,}525 & mixed or non-crop window 1{,}456; built surface 153; open water 5\\ \hline
+Scored (at least 60\% valid in-season composites) & 19{,}919 & low coverage 606\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+Fields that were scored are distributed across four provinces and 61 districts (Table~\ref{tab:crop_cohort}). Punjab accounts for 7,416 of them, Balochistan for 6,134, Sindh for 3,934 and Khyber Pakhtunkhwa for 2,435. Growth stage is dominated by the reproductive stage, with 10,113 fields, followed by the mature stage, with 7,194. A mere 84 fields are at the initial stage, too few for results concerning that stage to be trusted.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{Scored cohort by province and growth stage (tier 1)}\label{tab:crop_cohort}
+\begin{tabular}{|L{2.8cm}|C{1.3cm}|C{1.6cm}|C{1.2cm}|C{1.8cm}|C{2.1cm}|C{1.4cm}|}
+\hline Province & Fields & Districts & Initial & Vegetative & Reproductive & Mature\\ \hline
+Balochistan & 6{,}134 & 10 & 11 & 733 & 2{,}631 & 2{,}759\\ \hline
+Khyber Pakhtunkhwa & 2{,}435 & 13 & 44 & 1{,}242 & 847 & 302\\ \hline
+Punjab & 7{,}416 & 24 & 26 & 546 & 5{,}535 & 1{,}309\\ \hline
+Sindh & 3{,}934 & 14 & 3 & 7 & 1{,}100 & 2{,}824\\ \hline
+Total & 19{,}919 & 61 & 84 & 2{,}528 & 10{,}113 & 7{,}194\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\subsection{Sentinel-2 Coverage and Peer Groups}
+Composites number 462,282 in total across the 19,919 scored fields. Interpolation dealt with gaps no longer than two composites. Where a gap was longer, values were drawn from training peers, and such cases were flagged. There are 104 peer groups. Of these, 92 are defined at the level of district, season and stage and contain 19,624 fields; 10 are defined at province level and contain 274 fields; and 2 are defined by season and stage alone and contain 21 fields. Because of the fallback behaviour described in Section~\ref{sec:impl_crop}, five groups contain fewer than 15 fields, 42 fields in all. Scores for those fields depend on peer statistics that are comparatively weak.
+
+\subsection{Anomaly Scores of the Isolation Forest}
+In the main run, 165 features enter the pipeline and 132 of them survive the correlation filter. The Isolation Forest is that of Table~\ref{tab:if_cfg}, run with five seeds. Scores bunch tightly together. Over fields, the mean is 0.399 and the standard deviation 0.037. The median stands at 0.390, with an interquartile range from 0.373 to 0.416, while the full range runs from 0.343 to 0.658. At 0.449, the threshold for the top 10\% picks out 1,992 fields as alerts. An alert should be understood in budgetary terms, as a field that merits inspection when inspection capacity is fixed. It is not a diagnosis, and no threshold is asserted (FR-13). Stability of the ranking is high. Averaged over the five seeds, the standard deviation of an individual field's score is 0.0041. Between seeds, Spearman correlation is 0.982 $\pm$ 0.003 across the ten seed pairs (Figure~\ref{fig:crop_scores}). Alerts fall across stages and provinces roughly in line with size. Rates lie between 9.3\% and 10.5\% in the three provinces other than Sindh, and at 9.8\% in Sindh itself. Fields at the initial stage alert at 16.7\%, but with only 84 such fields that figure cannot support interpretation.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\textwidth]{Figures/crop_scores_hist.pdf}\\[2mm]
+\includegraphics[width=0.46\textwidth]{Figures/crop_scores_heat.pdf}
+\caption[Isolation Forest score distribution and agreement between seeds]{Distribution of the anomaly score of the Isolation Forest over the 19{,}919 fields and agreement between seeds (tier 1)}\label{fig:crop_scores}
+\end{figure}
+
+The module also identifies, for each field, the feature departing furthest from its peer group. Timing dominates among the alerts. In 73.3\% of alert fields the principal reason concerns the timing of the season, covering peak, green-up and senescence, compared with 71.8\% across all fields (Figure~\ref{fig:crop_reasons}). Alerts are thus, in the main, fields whose phenology has shifted relative to their peers. Late sowing would produce the same appearance (Section~\ref{sec:crop_res_conf}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[max width=\linewidth]{Figures/crop_reasons.pdf}
+\caption[Main reason for the alert (tier 1)]{Main reason for the alert, for the top 10\% of scores and for all fields (tier 1)}\label{fig:crop_reasons}
+\end{figure}
+
+\subsection{E6: Comparison with the Baselines}
+On real fields, where no labels exist, the three methods can be set against one another and nothing more. Agreement between the Isolation Forest and the peer-median deviation is close, with a Spearman correlation of 0.969; 82.3\% of the top 10\% under one method also appear in the top 10\% under the other. The NDVI decline rule agrees with neither. Its Spearman correlation is $-0.15$ with the Isolation Forest and $-0.17$ with the peer-median deviation, and overlap in the top 10\% is only 10\% and 9\% respectively. Agreement of this kind proves nothing about correctness. Two methods may coincide and both be mistaken, and a comparison without labels cannot determine which method is superior. A comparison on known truth was arranged by injecting anomalies into the genuine series. In each run, 2\% of fields received an injection, amounting to 398 fields, after which the entire pipeline was rerun. Four types were used, each with three random selections: development delayed by 30 days, canopy reduced by 40\%, premature senescence, and within-field spread tripled (Table~\ref{tab:crop_inj}, Figure~\ref{fig:crop_inj}). Injected fields make up 2\% of the total, which is also the PR-AUC of a random ranking. All remaining fields are treated as negatives, even though genuine anomalies are present among some of them, and precision is thereby depressed for every method.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption[E6: detection of injected anomalies, PR-AUC]{E6: detection of injected anomalies, PR-AUC (mean over three selections; tier 1, synthetic truth)}\label{tab:crop_inj}
+\begin{tabular}{|L{5.0cm}|C{2.7cm}|C{3.0cm}|C{2.6cm}|}
+\hline Injected anomaly & Isolation Forest & Peer-median deviation & NDVI rule\\ \hline
+Delayed development (+30 d) & 0.152 & 0.174 & 0.010\\ \hline
+Reduced vigour (40\% less canopy) & 0.057 & 0.050 & 0.014\\ \hline
+Premature senescence & 0.059 & 0.061 & 0.063\\ \hline
+Within-field patchiness (IQR $\times$3) & 0.052 & 0.058 & 0.020\\ \hline
+Mean of the four types & 0.080 & 0.086 & 0.026\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[scale=1.30]{Figures/crop_pr_p1.pdf}\hspace{0.03\textwidth}%
+\includegraphics[scale=1.30]{Figures/crop_pr_p2.pdf}\\[2mm]
+\includegraphics[scale=1.30]{Figures/crop_pr_p3.pdf}\hspace{0.03\textwidth}%
+\includegraphics[scale=1.30]{Figures/crop_pr_p4.pdf}
+\caption[E6: precision--recall for the injected anomalies]{E6: precision--recall for the injected anomalies, three methods (tier 1, synthetic truth)}\label{fig:crop_inj}
+\end{figure}
+
+With one exception, both methods that normalise by peers clearly outperform the NDVI rule. The exception is premature senescence, the very pattern that an NDVI decline rule is designed to detect. Averaged across the four types, the Isolation Forest records a PR-AUC of 0.080 and a ROC-AUC of 0.795. The peer-median deviation records 0.086 and 0.795, so the forest is not the better of the two. It prevails only on reduced vigour, and for most types the gap between the two methods lies within the variation seen across selections. RQ3 can therefore be answered only in part. Normalising by peers does matter. On this test, however, the Isolation Forest contributes nothing measurable beyond the simpler deviation. Absolute values are low, since the injected departures are small when set against natural variation across 19,919 fields. On average, 41\% of injected fields fall within the top 10\%. What has been measured is sensitivity to departures that were simulated, not accuracy on wheat that is genuinely stressed.
+
+\subsection{E7: What Drives the Score}
+Variants of the main run are compared in Table~\ref{tab:crop_abl} and Figure~\ref{fig:crop_abl}. Increasing the number of trees steadies the score across seeds, with stability rising from 0.961 at 200 trees to 0.982 at 500 and 0.991 at 1,000, yet the ranking itself barely moves: Spearman correlation with the main run is 0.998 and 0.999 respectively. The choice of 500 trees is therefore retained. Fitting a separate forest for each peer group alters the ranking more substantially, giving a Spearman correlation of 0.932 and an overlap of 82\% in the top 10\%, and it costs roughly 25 times as much fitting time, at 79 s against 3 s per seed. Restricting the inputs to the 11 NDVI features produces the largest change of all, with a Spearman correlation of 0.642 and an overlap of 57\%. Multiband features evidently carry information absent from NDVI alone. Whether that information bears on health cannot be known in the absence of labels.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{E7: ablation of the Isolation Forest against the main run (tier 1)}\label{tab:crop_abl}
+\begin{tabular}{|L{4.0cm}|C{1.5cm}|C{2.0cm}|C{2.0cm}|C{1.9cm}|C{1.3cm}|}
+\hline Variant & Features & Seed stability & Spearman vs.\ main & Top-10\% overlap & Fit (s)\\ \hline
+Main: 500 trees, global forest & 132 & 0.982 & 1.000 & 1.00 & 3.1\\ \hline
+200 trees & 132 & 0.961 & 0.998 & 0.97 & 2.4\\ \hline
+1{,}000 trees & 132 & 0.991 & 0.999 & 0.98 & 4.0\\ \hline
+One forest per peer group & 132 & 0.986 & 0.932 & 0.82 & 79.2\\ \hline
+NDVI features only & 11 & 0.994 & 0.642 & 0.57 & 1.1\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[max width=\linewidth]{Figures/crop_ablation.pdf}
+\caption{E7: ranking agreement of the variants with the main run (tier 1)}\label{fig:crop_abl}
+\end{figure}
+
+\subsection{E8: Early-Season Scoring and Confounders}
+In the as-of-date experiment, scoring for each field draws only on composites available up to a specified date (Table~\ref{tab:crop_asof}, Figure~\ref{fig:crop_asof}). Agreement with the ranking for the full season increases steadily as the season advances. Spearman correlation is 0.55 using images up to 1 January, 0.70 up to 1 February, 0.78 up to 1 March and 0.87 up to 1 April. The ranking thus takes shape during the season, and at the beginning of January it is only partly formed. Labels are absent, so this result cannot show that the early ranking detects stress. It shows only that the early ranking grows more consistent with the final one over time.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{E8: agreement of as-of-date scores with the full-season score (tier 1)}\label{tab:crop_asof}
+\begin{tabular}{|L{3.0cm}|C{2.4cm}|C{2.6cm}|C{2.6cm}|C{2.4cm}|}
+\hline Images up to & Fields scored & Seed stability & Spearman vs.\ full season & Top-10\% overlap\\ \hline
+1 January 2023 & 18{,}835 & 0.989 & 0.55 & 0.42\\ \hline
+1 February 2023 & 19{,}014 & 0.985 & 0.70 & 0.54\\ \hline
+1 March 2023 & 18{,}746 & 0.984 & 0.78 & 0.65\\ \hline
+1 April 2023 & 19{,}438 & 0.983 & 0.87 & 0.76\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{Figures/crop_asof.pdf}
+\caption[E8: as-of-date score against the full-season score]{E8: agreement of the score computed with images up to a date and the full-season score (tier 1)}\label{fig:crop_asof}
+\end{figure}
+
+\subsubsection{Late Sowing and Flood-Delayed Districts}\label{sec:crop_res_conf}
+Healthy fields can be made to look abnormal by either of two confounders. The first concerns sowing date. Each field's green-up date was set against its peer group. At 0.23, the Spearman correlation between the score and the absolute green-up offset is weak, indicating that sowing date and score are only loosely connected. Alert rates tell a sharper story, however. Among fields whose green-up falls within 10 days of their peers, 6.4\% are alerted. That rate climbs to 19.6\% for fields more than 20 days later than their peers, and stands at 12.4\% for fields more than 20 days earlier (Figure~\ref{fig:crop_sowing}). Sowing either late or early therefore does increase the likelihood of an alert, and no alert should be interpreted as stress until the sowing date has been examined. Within the alerts, 210 fields carry a timing reason and a green-up more than 20 days behind their peers, while 80 never rise above an NDVI of 0.35, suggesting crops that are not wheat or that have failed.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{Figures/crop_confound_sowing.pdf}
+\caption[Mean score and alert rate by green-up offset]{Mean score and alert rate by the green-up offset from the peer group (tier 1)}\label{fig:crop_sowing}
+\end{figure}
+
+The second check concerns flooding. Dadu and Larkana, the flood-delayed districts examined here, contribute 680 fields. Their mean score is 0.398, against 0.399 in the other districts, with a one-sided Mann--Whitney $p=0.996$, and their alert rate is 11.5\% against 9.9\%. Measured from the earliest Sindh field, the median green-up for these fields is 60 days, identical to the rest of Sindh ($p=0.080$). Fields in the flooded districts are thus not being flagged as abnormal. One possible reason is that comparison takes place against peers from the same district. Nothing in this check shows that delayed fields are treated correctly in other settings.
+
+\subsection{Peer-Group Size}
+How large must a peer group be before its median and spread can be relied upon? That is the question addressed by the peer-size study. Fields were drawn by subsampling from groups at least twice as large as the size under test. Error was defined as the greater of two quantities, the displacement of the median and the change in the interquartile range, expressed in units of the full group's interquartile range; the median of these errors is reported. As group size rises, error declines: 0.26 at 10 fields, 0.21 at 15, 0.14 at 30, 0.105 at 50 and 0.067 at 100 fields (Table~\ref{tab:crop_peer}). The tolerance, fixed before the study began, was 0.25 interquartile ranges, and 15 is the smallest size satisfying it. The minimum was set on that basis. Error continues to fall past 15, so bigger groups remain preferable, and the five groups falling below the minimum, noted earlier, represent an acknowledged weakness.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{Error of the peer median and spread by peer-group size (tier 1)}\label{tab:crop_peer}
+\begin{tabular}{|L{3.0cm}|C{1.2cm}|C{1.2cm}|C{1.2cm}|C{1.2cm}|C{1.2cm}|C{1.2cm}|C{1.2cm}|}
+\hline Fields per group & 10 & 15 & 20 & 30 & 50 & 75 & 100\\ \hline
+Error (IQR units) & 0.264 & 0.211 & 0.182 & 0.142 & 0.105 & 0.082 & 0.067\\ \hline
+Groups used & 88 & 86 & 80 & 75 & 60 & 47 & 44\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\subsection{E9: Local Evidence and Supervised Comparison}
+E9 was not run. Running it would require verified labels of Normal and Abnormal, at least 200 of them for the supervised random forest, and none has been secured. A request covering the yellow-rust surveillance data has been drafted, as has a protocol under which a sample of fields would be inspected blind. At submission, no reply has been received and no inspection has produced a result. RQ4 therefore remains unanswered.
+
+\subsection{Computational Cost}
+Extraction from Sentinel-2 occupied about 8 hours on a single occasion, and its output is cached. Running on a CPU of laptop class, extracting features for 19,919 fields and 165 features requires 83 s, and fitting the Isolation Forest over five seeds requires 20 s. The main forest contains 44,694 tree nodes and occupies 4.6 MB. It fits in 3.7 s and scores 19,919 fields in 0.9 s, equivalent to 0.05 ms for each field, so an interactive tool is not constrained by scoring. The per-group variant, by contrast, calls for 100 forests totalling 411 MB.
+
+\subsection{Discussion and Limitations of the Crop Results}
+What has been shown is considerable but bounded. From free data, an Isolation Forest normalised by peers yields a ranking of nearly 20,000 wheat fields that is stable and open to interpretation. That ranking takes shape during the season, and its connection with sowing date is weak. What has not been shown is that fields scoring highly are under stress. Against injected anomalies, the simpler peer-median deviation performs as well as the Isolation Forest, so the case for the more elaborate model currently rests on stability, and on its capacity to register combinations of features, rather than on any gain that has been measured. Four limitations apply. The survey spans a single season, leaving other years untested. A $3\times3$ window centred on a point may extend onto neighbouring land. The test based on injecting anomalies into 2\% of fields is a simulation. And no alert has been verified against a label. Ranking fields for inspection is therefore the use to which the score must be put. These results support neither tier 2, meaning binary screening performance, nor tier 3, meaning operational use.
+
+\subsection{Summary of the Crop Results}
+In planned terms, E6 to E8 have been completed without labels. The controlled injection supplies the sole test against known truth, and E9 has not been run. Findings that the evidence supports are confined to tier 1. They comprise a cohort of 19,919 fields accompanied by a documented log of exclusions; a ranking that holds steady across seeds, with a Spearman correlation of 0.982, and that changes little with the number of trees; a score that emerges during the season, its Spearman correlation moving from 0.55 to 0.87 between January and April, and that bears only a weak relation to sowing date; and a baseline normalised by peers which detects injected anomalies far more clearly than an NDVI rule, while performing no worse than the Isolation Forest. No claim is advanced regarding accuracy on fields that are genuinely stressed.
+
+\section{Conclusion}
+For the 2019--2020 invasion, the picture is plain. Models supplied only with anomalies in vegetation and weather do not forecast locust presence at any life stage clearly better than random ranking. A rule resting on recent sightings does. Neither the per-cell LSTM, the ConvLSTM, the ConvGRU nor the U-Net outperforms that rule, with default or tuned settings, and the success criterion settled in advance for the ConvLSTM goes unmet. A ConvLSTM that learns a correction to the persistence map, with settings tuned on 2015--2016 (R$^*$), does beat persistence at all three horizons under the pre-registered rule, mainly through its forecasts in the first half of 2019. The breeding-stage target, reported descriptively, behaves differently: there the environment-only neural models score above chance, and at 42 and 56 days, in a run based on a single seed, the per-cell LSTM scores above persistence; among the models with sightings and month, the persistence-residual ConvLSTM leads. Conclusions for FYP-I are drawn in Chapter~\ref{ch:conclusion}, which also specifies the experiments to be added in FYP-II. Turning to the crop module, the ranking obtained for 19,919 wheat fields is stable and forms as the season progresses. Peer normalisation identifies injected anomalies far better than a rule based on NDVI alone, yet the Isolation Forest fails to outperform the simpler peer-median deviation. Until labels that have been verified become available, no claim is made about accuracy on fields that are truly stressed.
