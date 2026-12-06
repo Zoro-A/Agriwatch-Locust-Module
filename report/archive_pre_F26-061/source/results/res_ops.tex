@@ -1,0 +1,23 @@
+\begingroup\setstretch{1.0}\small
+\begin{table}[!ht]
+\centering
+\caption{Any-stage target, 28-day horizon: threshold-free and alert-area metrics. A random ranking gives a recall of 0.10 at a 10\% alert area}\label{tab:res_ops}
+\begin{tabular}{|L{5.1cm}|C{1.4cm}|C{1.7cm}|C{1.8cm}|C{2.0cm}|C{1.2cm}|}
+\hline Model & PR-AUC & Tolerant PR-AUC & Recall at 10\% area & Tolerant recall at 10\% & Brier\\ \hline
+B0 climatological prior & 0.317 & 0.446 & 0.067 & 0.134 & 0.329\\ \hline
+B1 logistic regression & 0.303 & 0.442 & 0.046 & 0.105 & 0.328\\ \hline
+B2 random forest & 0.280 & 0.418 & 0.029 & 0.081 & 0.309\\ \hline
+B2b LightGBM + neighbours & 0.290 & 0.425 & 0.042 & 0.106 & 0.353\\ \hline
+B3 per-cell LSTM (env) & 0.413 & 0.559 & 0.102 & 0.212 & 0.244\\ \hline
+M ConvLSTM (env) & 0.352 & 0.475 & 0.074 & 0.128 & 0.351\\ \hline
+P persistence (sightings only) & 0.526 & 0.647 & 0.173 & 0.351 & 0.266\\ \hline
+S2 random forest + sightings & 0.403 & 0.560 & 0.115 & 0.249 & 0.255\\ \hline
+S2b LightGBM + sightings & 0.418 & 0.571 & 0.121 & 0.266 & 0.292\\ \hline
+B3 per-cell LSTM (sightings, month) & 0.430 & 0.544 & 0.114 & 0.205 & 0.337\\ \hline
+M ConvLSTM (sightings, month), seed 0 & 0.495 & 0.636 & 0.149 & 0.278 & 0.288\\ \hline
+M ConvLSTM (sightings, month), seed 1 & 0.450 & 0.567 & 0.131 & 0.245 & 0.320\\ \hline
+M ConvLSTM (sightings, month), seed 2 & 0.389 & 0.491 & 0.100 & 0.162 & 0.346\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+

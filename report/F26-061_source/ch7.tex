@@ -1,0 +1,582 @@
+%=====================================================================
+\chapter{Implementation and Test Cases}\label{ch:impl}
+What was built for AgriWatch in FYP-I is set out in this chapter, together with the tests applied to it. For the Locust Risk Module, the work runs from end to end. Data acquisition, the anomaly cube and the label builder are all in place, as are the baselines, the neural models including those of the pre-registered follow-up, the harness for rolling-origin evaluation with the decision rule, and a prototype web application. The position is different for the Crop Abnormality Screening Module, described in Section~\ref{sec:impl_crop}. Only evidence tier 1 has been implemented there, and anything dependent on verified labels remains outstanding. Chapters~\ref{ch:method} and \ref{ch:design} give the design from which this implementation was taken.
+
+\section{Implementation Environment}
+Python 3 is the language of the locust module. The code is divided among a small set of importable modules, each driven by a thin command-line script. NumPy, pandas and SciPy handle the data. For the classical baselines the implementation draws on scikit-learn~\cite{pedregosa2011} and LightGBM, while PyTorch supports the neural models, matplotlib produces the figures and pytest runs the tests. Reduction of the satellite and climate inputs to the study grid is performed by a script in the GEE Code Editor~\cite{gorelick2017}. The first runs reported in Chapter~\ref{ch:results} were made on a computer with two CPU cores and no GPU. The pre-registered follow-up (232 runs) was run on Kaggle's free notebooks with two NVIDIA T4 GPUs (Python 3.13, PyTorch 2.11 with CUDA), four runs at a time; the prototype's front end uses React and the Vite build tool. The source files are listed in Table~\ref{tab:impl_files}, alongside the part of the design that each one implements.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{longtable}{|L{3.6cm}|L{7.4cm}|L{3.0cm}|}
+\caption{Source files of the locust module}\label{tab:impl_files}\\
+\hline File & Purpose & Requirements\\ \hline
+\endfirsthead
+\caption[]{Source files of the locust module (continued)}\\
+\hline File & Purpose & Requirements\\ \hline
+\endhead
+\texttt{config.py} & Every setting in one place: study box and grid, 16-day calendar, horizons, targets, split dates, climatology years, input length, clipping & FR-15, NFR-02\\ \hline
+\texttt{queries.txt} & The SQL queries sent to the FAO catalogue to retrieve positives and survey-confirmed absences & FR-02, FR-03\\ \hline
+\texttt{gee/\allowbreak{}extract\_\allowbreak{}inputs.js} & GEE script that reduces MODIS and ERA5-Land to the 672 cells for every 16-day step, 2001--2020 & FR-04\\ \hline
+\texttt{features.py}, \texttt{build\_\allowbreak{}features.py} & Anomaly cube: climatology on 2001--2019, $z$-scores, clipping, observed mask & FR-04\\ \hline
+\texttt{locust\_\allowbreak{}labels.py}, \texttt{build\_\allowbreak{}labels.py} & Grid snapping, 16-day calendar, forecast origins, target windows, three-valued labels, block assignment and embargo & FR-03, FR-05, FR-15\\ \hline
+\texttt{sightings.py} & Recent-sightings channels for each input step (any stage, hopper or band, surveyed) & FR-07\\ \hline
+\texttt{dataset.py} & Index of usable (origin, horizon) samples; slices inputs and sightings lazily & FR-07\\ \hline
+\texttt{baselines.py} & B0 climatological prior, B1 logistic regression, B2 random forest, B2b LightGBM, P persistence, S2 and S2b & FR-07\\ \hline
+\texttt{nn\_\allowbreak{}models.py} & ConvLSTM (M), per-cell LSTM (B3), ConvGRU (G), small U-Net (U), persistence-residual ConvLSTM (R), input variants, masked and focal losses, training with early stopping on CPU or GPU & FR-07\\ \hline
+\texttt{metrics.py} & PR-AUC on known cells, spatially tolerant metrics, recall at alert area, F1, Brier score, block bootstrap, paired bootstrap and Holm correction & FR-16\\ \hline
+\texttt{rolling.py}, \texttt{run\_\allowbreak{}rolling.py}, \texttt{run\_\allowbreak{}rolling\_\allowbreak{}nn.py} & Rolling-origin evaluation of the baselines and of the neural models (with checkpoints that allow a run to resume) & FR-07, FR-16\\ \hline
+\texttt{run\_\allowbreak{}baselines.py} & Baselines on the fixed development blocks & FR-07\\ \hline
+\texttt{make\_\allowbreak{}summary.py} & Summary of all results in one document & FR-21\\ \hline
+\texttt{tuning.py}, \texttt{select\_\allowbreak{}configs.py} & Wave C: development period, the 32-configuration grid, run names; selection of one configuration per model from the development runs only & FR-07, FR-16\\ \hline
+\texttt{run\_\allowbreak{}jobs.py}, \texttt{kaggle/\allowbreak{}} & The pre-registered jobs of each wave, run in parallel on every available GPU; packaging and launch on Kaggle; resumption of an interrupted session & FR-07, NFR-02\\ \hline
+\texttt{compare\_\allowbreak{}models.py} & The pre-registered decision rule: seed ensembles, paired bootstrap against persistence, Holm correction, verdict table & FR-16, FR-21\\ \hline
+\texttt{prototype/\allowbreak{}} & Python server, React web application, static dashboard and model export (Section~\ref{sec:impl_proto}) & FR-08, FR-17\\ \hline
+\texttt{tests/\allowbreak{}} & Automated tests (Section~\ref{sec:impl_tests}) & FR-15\\ \hline
+\end{longtable}
+\endgroup
+
+No number in Chapter~\ref{ch:results} was typed by hand. These scripts produce each one from the files in the project's data folder, and a script likewise generates every table in that chapter from the result files.
+
+\section{Data Acquisition}
+Two kinds of data feed the locust module. The labels come from FAO observation records; the inputs come from satellite and climate series.
+
+\subsection{FAO Observation Records}\label{sec:impl_fao}
+Through a query endpoint that accepts SQL, the FAO data catalogue~\cite{fao_catalog} exposes the master view of the desert locust observation table. Because a single response is capped at 50,000 rows, retrieval was split by period across several queries. Within each query the records are aggregated to one row per 0.25$^\circ$ cell and observation date. The query used for survey-confirmed absences before 2019 is listed in Appendix~\ref{app:code}. Apart from the category condition and the period, the other queries are the same; the queries for positives also differ in the life-stage category and in the sum of the treated area. Two tables result. One holds 10,364 cell-date rows in which at least one locust record occurs, together with the life-stage category, the number of records and the treated area. The other holds 56,795 cell-date rows in which at least one survey-confirmed absence occurs (Table~\ref{tab:years}). A wider window (20--36$^\circ$ N, 58--78$^\circ$ E) was used when the positive records were requested. The study box itself is imposed later, by coordinates only, at the point where the labels are built.
+
+\subsection{Satellite and Climate Inputs}
+In the GEE script each of the 672 grid cells is a rectangle. Row 0 lies in the north and column 0 in the west. The calendar follows MODIS composites, with 16-day steps starting on days 1, 17, \dots, 353 of every year; a year ends with a step that closes on 1 January. For every step the script computes:
+\begin{itemize}
+  \item from MOD13Q1~\cite{didan2021}, NDVI, the water-sensitive index $(\mathrm{NIR}-\mathrm{MIR})/(\mathrm{NIR}+\mathrm{MIR})$ formed from bands 2 and 7, and the share of valid pixels; only pixels whose summary quality flag is good or marginal are kept, and values are averaged over each cell at a 500 m reduction scale;
+  \item from ERA5-Land daily aggregates~\cite{munoz2021}, temperature at 2 m (mean), precipitation (total) and volumetric soil water in the top layer (mean), each taken over the 16 days and averaged over each cell.
+\end{itemize}
+Because the reduction runs on GEE's servers, the per-cell tables are all that is exported. Eight CSV files cover 2001--2020, four five-year files for each source.
+
+\section{Locust Dataset Construction}
+Three parts make up the dataset: the anomaly cube that holds the inputs, the labels, and the recent-sightings channels on which some models depend.
+
+\subsection{Anomaly Cube}
+The eight tables are read by \texttt{features.py} into arrays of shape (step, row, column). The script checks that the step lists for MODIS and ERA5-Land are identical. Where fewer than 20\% of a cell's pixels are valid, the MODIS value is marked as missing. Rainfall is transformed by $\log(1+x)$. Mean and standard deviation are computed for each channel, cell and step of the year over 2001--2019 only; if fewer than three years are available they are left undefined. Conversion to the anomaly of Eq. (\ref{eq:zscore}) follows, with $\varepsilon$ set to one tenth of the median standard deviation of the channel and the result clipped to $\pm5$. Missing values are set to zero, and the observed-mask channel records where this has happened. What emerges is an array of shape $(T, 6, 28, 24)$ with 460 steps from 2001 to 2020. A forecast takes as its input the slice of the 12 steps whose last step ends exactly at the forecast origin. Origins without 12 complete steps of history are not used.
+
+\subsection{Label Builder}
+From the two FAO tables, \texttt{locust\_labels.py} builds daily event-count arrays for each target (any stage; hopper or band) and for absences. Their cumulative sums are stored, so one subtraction gives the number of events in any cell and date window. The ends of the 16-day steps from 2007 to 2021 serve as the forecast origins. For a given origin and horizon, the target window is computed from calendar dates (Section~\ref{sec:locust_labels}); Algorithm~\ref{alg:labels} then assigns each cell a positive, negative or unknown label. Assignment to a block also takes place for each (origin, horizon) sample. A sample goes to the training, validation or test block, unless its target window straddles a block boundary, in which case it is marked as embargoed. For both targets, \texttt{build\_labels.py} writes the label and mask arrays and a summary table; Table~\ref{tab:impl_labels} gives the counts for the any-stage target.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{Known cells in the fixed blocks, any-stage target (from the label summary)}\label{tab:impl_labels}
+\begin{tabular}{|L{2.4cm}|C{1.7cm}|C{2.3cm}|C{2.0cm}|C{2.0cm}|C{2.2cm}|}
+\hline Block & Horizon (days) & Origins & Positive cells & Negative cells & Known share\\ \hline
+Training & 28 & 275 & 2{,}630 & 19{,}616 & 12.0\%\\ \hline
+Validation & 28 & 10 & 671 & 803 & 21.9\%\\ \hline
+Test & 28 & 11 & 377 & 2{,}663 & 41.1\%\\ \hline
+Embargo & 28 & 4 & 279 & 234 & 19.1\%\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\subsection{Recent-Sightings Channels}
+For every 16-day input step and cell, \texttt{sightings.py} computes three binary values. The first records whether a record of any life stage was made in the cell during the step, the second whether a hopper or band record was made, and the third whether the cell was surveyed at all (a record or a confirmed absence). A step runs from its start up to, but not including, its end. Since the last input step ends at the forecast origin, no record dated on or after the origin can enter the inputs. Only the models labelled as using recent sightings use these channels.
+
+\section{Baseline Models}
+Each baseline produces a risk map for each sample, and fitting is restricted to known cells. For B0, the estimate for every cell and calendar month of the target window is the share of positive labels among known labels. The counts are summed over the $3\times3$ neighbourhood and shrunk towards the monthly average:
+\begin{equation}
+\hat p_{m}(i)=\frac{\sum_{j\in N_3(i)} \mathrm{pos}_m(j) + 5\,\bar p_m}{\sum_{j\in N_3(i)} \mathrm{known}_m(j) + 5}.
+\end{equation}
+Training for B1, B2, B2b, S2 and S2b uses a table in which each known cell and sample occupies one row. Logistic regression on standardised features fits B1, whose inputs are the six channels of the last step and the sine and cosine of the target month (8 features). B2 is a random forest with a minimum of five samples per leaf; it takes the five anomaly channels of all 12 steps, the last mask and the month encoding (63 features). With the $3\times3$ and $7\times7$ neighbourhood means of the last step's anomalies added (73 features), B2b is a LightGBM model with 300 trees, a learning rate of 0.05 and 15 leaves. A further addition defines S2 and S2b: the 36 recent-sightings values of the 12 steps, plus two flags that mark a record in the $3\times3$ and $7\times7$ neighbourhood during the last three steps (111 features). Random forests use 100 trees in the rolling-origin runs and 300 in the fixed-block runs. No parameters are fitted for the persistence rule P: with $h_t(i)$ the sightings channel of step $t$ (any stage for the primary target, hopper or band for the breeding target) and weights $w_t=0.5^{\,11-t}$ for t = 0,\dots,11,
+\begin{equation}
+s(i)=\frac{o(i)+0.2\,\max_{j\in N_3(i)} o(j)}{1.2\sum_t w_t},\qquad o(i)=\sum_{t=0}^{11} w_t\,h_t(i),
+\end{equation}
+A record in the last step therefore counts twice as much as one in the step before, while a record in a neighbouring cell contributes a smaller share.
+
+\section{Neural Models}
+Five neural models are implemented: the ConvLSTM and the per-cell LSTM of the first runs, and the ConvGRU, the small U-Net and the persistence-residual ConvLSTM of the pre-registered follow-up. A single training procedure serves all of them, and the same rolling-origin runner evaluates them.
+
+\subsection{ConvLSTM and Per-Cell LSTM}\label{sec:impl_convlstm}
+One convolution over the concatenation of the input and the previous hidden state computes all four gates in the ConvLSTM cell. This is equivalent to Eqs. (\ref{eq:convlstm1})--(\ref{eq:convlstm3}), and the code of the cell is listed in Appendix~\ref{app:code}. Two such cells, with 32 and 64 hidden channels, are stacked in the network. Starting from zero states, they run over the 12 input steps. Dropout is applied to the last hidden state of the second layer, which a $1\times1$ convolution then maps to three output maps, one per horizon (Figure~\ref{fig:convlstm}). The per-cell LSTM takes a different view of the input. Each of the 672 cells becomes a separate sequence of 12 steps after reshaping, and one LSTM with 32 hidden units, shared by all cells, runs over it. A linear layer maps the last hidden state of each cell to three outputs. Time is visible to this model; a neighbouring cell is not. Either network can take the environment-only input (6 channels) or the sightings-and-month input (11 channels), as described in Section~\ref{sec:locust_variants}.
+
+\subsection{Pre-Registered Models}
+The ConvGRU replaces the ConvLSTM cell by a cell with update and reset gates and no separate cell state, and keeps the rest of the network. The U-Net reshapes the 12 input steps into the channels of one image and is a plain convolutional encoder and decoder. The recurrent networks accept any number of layers and any widths, which the tuning grid of Table~\ref{tab:locust_grid} needs. The persistence-residual ConvLSTM is a thin wrapper around the ConvLSTM, Eq.~(\ref{eq:residual}): the last input channel holds the persistence map, which is computed by the same function as the persistence baseline so that the two cannot differ, and the ConvLSTM sees only the other channels. Because its heads start at zero, the untrained network reproduces calibrated persistence exactly, which a test checks. Its code is listed in Appendix~\ref{app:code}.
+
+\subsection{Training at a Cut-Off}
+Fitting is tied to a cut-off date, namely the forecast origin from which the model will be used. Samples may be used only if their target windows ended on or before the cut-off. For such samples alone does each of the three heads receive a label; elsewhere its mask is zero. Early stopping relies on the latest 20\% of these origins (at least three), which are held back, and training labels whose windows overlap them are removed. The loss, averaged over known cells, is the masked, positive-weighted binary cross-entropy of Eq. (\ref{eq:loss}), with the positive weight capped at 10. Settings are those of Table~\ref{tab:locust_cfg}, or those of a configuration of Table~\ref{tab:locust_grid} in Wave C. Of the epochs run, the weights kept are those with the best validation PR-AUC. The same code runs on a CPU or a GPU; the device is chosen by an argument or an environment variable.
+
+\subsection{Rolling-Origin Runner}
+The target, the model, the input variant and the seed are the inputs to \texttt{run\_rolling\_nn.py}. Eight cut-offs are set, each being the first origin of a group of six evaluation origins. At each cut-off a model is fitted, warm-started from the previous one, and applied to the evaluation origins up to the next cut-off. The forecasts made so far and the model weights are saved after each refit. An interrupted run can therefore resume from the last completed refit, a provision that proved necessary in practice, since the computing environment was restarted several times during the long runs. All metrics, the bootstrap intervals and the results by half-year are computed at the end and written out with the forecast maps. Two options serve Wave C: one names a configuration of the grid, and the other replaces the 2019--2020 evaluation origins by those of the 2015--2016 development period, with results written to a separate folder so that development and test runs cannot be mixed. A resumed run reloads its settings from the configuration, not from the checkpoint; a test run of the resume path before the follow-up found and fixed a fault in which the settings were overwritten by the checkpoint.
+
+\subsection{Pre-Registered Jobs and Decision}
+\texttt{run\_jobs.py} lists the jobs of each wave of the pre-registration, skips those whose result file exists, and runs the rest in parallel, two at a time on each GPU; it stops the wave if the first four jobs all fail, so that a broken environment costs minutes rather than hours. The \texttt{kaggle} folder packages the code and the arrays as a private dataset (about 6~MB), starts the jobs in a Kaggle notebook and saves the results every ten minutes, so an interrupted session can be continued from its last output. \texttt{select\_configs.py} refuses to choose until all 192 development runs exist, applies the selection rule and writes the chosen configurations, which were committed before the test runs. \texttt{compare\_models.py} applies the decision rule: it averages the risk maps of the seeds of each model, scores each ensemble and persistence on the same 1{,}000 bootstrap resamples of forecast origins, corrects the one-sided $p$-values by the method of Holm over the family, and writes the verdict table that Chapter~\ref{ch:results} reproduces.
+
+\section{Evaluation Harness}
+Every metric of Section~\ref{sec:locust_eval} is implemented in \texttt{metrics.py}, and known cells only enter the calculations. PR-AUC is the average precision of scikit-learn. Under the tolerant version, a known cell counts as positive when a positive lies in the same cell or an adjacent one. To obtain recall at an alert area, the top $q\%$ of known cells are flagged, pooled over all evaluation origins, and the share of positive cells among them is counted. Whole forecast origins are resampled with replacement by the block bootstrap, 500 times in the reported runs; the 2.5th and 97.5th percentiles are reported. The paired bootstrap draws the same resamples for two forecasts, so that each resample compares them on the same origins, and returns the difference, its interval and the share of resamples in which the first forecast is not better, which is the one-sided $p$-value; the Holm correction multiplies the $k$-th smallest of $m$ $p$-values by $m-k+1$ and keeps the corrected values in order. The sets used throughout are created in one place only, \texttt{rolling.py}. It defines the evaluation origins (those whose target windows lie in 2019--2020), the groups of six origins and the training samples allowed at each cut-off.
+
+\section{Prototype Application}\label{sec:impl_proto}
+A user of the prototype selects a forecast origin and views, side by side, the risk maps of the locust model at the three horizons, those of the persistence rule and the recorded outcome. Its model is R$^*$, the only model that passed the pre-registered rule: the last refit (cut-off 15 October 2020) of each of its five seeds is exported into one file, and the application averages the five risk maps, which is the seed ensemble that the rule scored. Two modes are available. Replay mode displays the forecasts made at that origin by the rolling-origin evaluation, which rest only on labels known at the time, averaged over the seeds; scored over all origins, these reproduce the PR-AUC of Table~\ref{tab:res_rule}. Live mode instead runs the five networks on the latest 12 input steps. Origins outside the evaluation period can also be handled in this mode, although no outcome is available there for comparison, and for origins before the cut-off the screen warns that the date was seen in training.
+
+The Python standard library provides the small web server on which the application runs, and it serves a React front end with a sidebar of six tools: Forecast (the three maps for a chosen origin, a per-cell inspector and an alert planner that counts the recorded locust cells captured when only the top $q\%$ of cells are surveyed), Inputs (the 12 input steps of every channel), a What-if lab (edit the anomalies or report new sightings and run the networks again; a reported sighting also updates the persistence channel of R$^*$), Backtest (every rolling-origin forecast scored against what surveys recorded), Model comparison (every model of Chapter~\ref{ch:results} with the verdict of the decision rule) and Labels and data (the three-valued labels and survey coverage). The same forecasts exist in a static page, with a set of replay origins, which opens in a browser without Python. This is a research demonstration of the locust module, not the integrated dashboard specified in Chapter~\ref{ch:srs} and not an operational warning system. On screen it states that R$^*$ is a correction to persistence tested on one outbreak period. Figure~\ref{fig:proto} shows the Forecast tool for the origin of 6 April 2020 in replay mode: the R$^*$ forecast for the window 28 days ahead, the persistence rule and the recorded outcome, with the cells of the 10\% alert area outlined and the scores of this single forecast below the maps.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[max width=\linewidth]{Figures/proto_webapp.png}
+\caption{Forecast tool of the locust prototype in replay mode (origin 6 April 2020)}\label{fig:proto}
+\end{figure}
+
+\section{Crop Module Implementation}\label{sec:impl_crop}
+For tier 1 evidence (Section~\ref{sec:crop_data}), the crop module is implemented end to end. In place are the wheat cohort, the Sentinel-2 time series, the features and the peer groups. So too are the Isolation Forest scorer, the two baselines, the experiments that need no labels, an inspection tool and a local results explorer. Anything that needs verified Normal or Abnormal labels is not implemented, for the simple reason that none have been obtained. Threshold calibration on real fields falls in this category, as do the supervised comparison and the foreign-model baseline.
+
+\subsection{Environment and Files}
+Much is shared with the locust module: the Python environment, the configuration loader, the index library and the manifest. The crop module adds scikit-learn~\cite{pedregosa2011} for the Isolation Forest~\cite{liu2008}. On GEE~\cite{gorelick2017}, Sentinel-2 Level-2A data~\cite{drusch2012} are reduced to field medians and cached as one file per chunk of fields, which allows an interrupted export to be restarted. All settings (survey season, window size, composite length, minimum coverage, peer-group levels, trees, seeds) sit in \texttt{configs/}. Next to its outputs, every run writes its configuration, seeds and manifest identifiers. The source files are listed in Table~\ref{tab:crop_impl_files}.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{longtable}{|L{3.9cm}|L{7.1cm}|L{3.0cm}|}
+\caption{Source files of the crop module}\label{tab:crop_impl_files}\\
+\hline File & Purpose & Requirements\\ \hline
+\endfirsthead
+\caption[]{Source files of the crop module (continued)}\\
+\hline File & Purpose & Requirements\\ \hline
+\endhead
+\texttt{crop/\allowbreak{}cohort.py}, \texttt{build\_\allowbreak{}wheat\_\allowbreak{}cohort.py} & Reads the ADB survey, applies the inclusion and exclusion rules, keeps the exclusion log and writes the cohort with its manifest entry & FR-01, FR-09\\ \hline
+\texttt{ee\_\allowbreak{}extract\_\allowbreak{}s2.py} & GEE export of the 3$\times$3 window medians of ten bands for every field, with cloud masking, bilinear resampling to 10~m, 10-day composites and land-cover counts, in 56 restartable chunks & FR-10\\ \hline
+\texttt{common/\allowbreak{}indices.py} & NDVI, NDRE, GNDVI, NDMI and OSAVI from reflectances & FR-10\\ \hline
+\texttt{crop/\allowbreak{}features.py} & Quality mask, gap filling, coverage, the eight temporal summaries per variable, missing-data flags and peer-group assignment with fallback & FR-10, FR-11, FR-14\\ \hline
+\texttt{crop/\allowbreak{}partition.py}, \texttt{common/\allowbreak{}splits.py} & District-level partitions and the leakage check & FR-15\\ \hline
+\texttt{crop/\allowbreak{}scorer.py} & Peer normaliser, correlation filter, Isolation Forest scorer (global or per group), threshold selection and metrics, used only when labels exist & FR-11, FR-12, FR-13\\ \hline
+\texttt{crop/\allowbreak{}synthetic.py} & Controlled anomaly injection into real time series, with known truth & FR-16\\ \hline
+\texttt{run\_\allowbreak{}crop.py} & Runs the pipeline for one configuration and writes scores, reasons, figures and the run record & FR-12, FR-16, FR-21\\ \hline
+\texttt{crop\_\allowbreak{}ablations.py}, \texttt{crop\_\allowbreak{}asof.py}, \texttt{crop\_\allowbreak{}confounders.py}, \texttt{peer\_\allowbreak{}size\_\allowbreak{}study.py} & Ablations, as-of-date scoring, the late-sowing and flood checks, and the peer-group size study & FR-14, FR-16\\ \hline
+\texttt{crop\_\allowbreak{}inspection.py} & Draws a sample of high, medium and low-score fields to inspect, records outcomes with provenance and computes Precision@k on the inspected fields & FR-13, FR-20\\ \hline
+\texttt{serve\_\allowbreak{}frontend.py}, \texttt{frontend/\allowbreak{}} & Local results explorer: aggregate views by district and stage; farm coordinates are not shown & FR-17, FR-19\\ \hline
+\texttt{tests/\allowbreak{}test\_\allowbreak{}crop\_\allowbreak{}methodology.py} & Automated tests of the crop module (Section~\ref{sec:impl_tests}) & FR-15\\ \hline
+\end{longtable}
+\endgroup
+
+\subsection{Wheat Cohort and Exclusion Log}
+The public ADB ground-truth survey for the Rabi 2022--23 season is read by \texttt{build\_wheat\_cohort.py}. It holds 136,822 records, of which 24,882 are wheat. Applied in order, the rules of Section~\ref{sec:crop_cohort} generate the cohort, and the exclusion log receives each removal together with its reason. Once the cohort rules have run, 22,139 fields remain. Of those removed, 1,523 went because their $3\times3$ windows overlap another field's, and 1,220 because the growth stage is unclear. The ESA WorldCover land-cover check then leaves 20,525 fields. Application of the coverage rule (at least 60\% valid in-season composites) leaves the 19,919 fields that are scored. The access date of the survey is recorded by the module in the manifest. Treated as private, farm coordinates never leave the local machine.
+
+\subsection{Sentinel-2 Extraction}
+Each Level-2A image is masked by \texttt{ee\_extract\_s2.py} with the scene classification layer and a cloud probability below 40. The 20 m bands are resampled bilinearly to 10 m. Around each field point the median is taken over the $3\times3$ window, and 10-day median composites are formed over the season of the field. The number of valid pixels and the land-cover counts used by the cohort rules are also written. Run once in 56 chunks (about 8 hours) and then cached, the export gave 462,282 field--composite rows for the scored fields.
+
+\subsection{Indices, Features and Peer Groups}
+Implausible reflectances are blanked by \texttt{features.py}, as are composites with too few valid pixels. Gaps of at most two composites are filled by linear interpolation. Longer gaps are filled with the median of the training peers, accompanied by a missing-data flag; an outlier field thus never fills its own gap. The eight temporal summaries of Table~\ref{tab:cropfeat} are computed for each of the 15 variables (ten bands and five indices), which gives 165 features per field. Section~\ref{sec:crop_peers} governs the peer groups: district, season and stage first, then province, season and stage, then season and stage, with a minimum of 15 fields. Among the 104 groups, 92 sit at the district level (19,624 fields), 10 at the province level (274 fields) and 2 at the season-and-stage level (21 fields).
+
+\subsection{Scorer and Baselines}
+In \texttt{scorer.py}, the robust score of Equation~\ref{eq:peer} expresses every feature relative to its peer group. The median and interquartile range of the group are used, with a guard for zero spread, while missing-data flags pass through unscaled. One feature is dropped from every pair with $|r|>0.95$, leaving 132 of 165 features. The Isolation Forest of Table~\ref{tab:if_cfg} is then fitted, with 500 trees and five seeds (42, 52, 62, 72, 82). A field receives the mean score over seeds. Reported with that score, as the main reason, is the feature that departs most from its peer group. Two baselines are provided. The first is the peer-median deviation, namely the mean absolute robust score of the features. The second is the NDVI decline rule, namely the relative fall of NDVI from the season peak to late in the season, minus the median fall of the peer group. Selection of the maximum-F1 cut, with a recall tie-break, is the task of the threshold function. It refuses to run without labels in both classes and is exercised only on synthetic labels.
+
+\subsection{Experiment Scripts, Inspection Tool and Explorer}
+Scripted are those experiments of Section~\ref{sec:crop_conf} that need no labels. They comprise the controlled injection of four anomaly types (delayed development, reduced vigour, premature senescence and within-field patchiness) into real series, together with the ablations, the as-of-date scoring, the late-sowing and flood checks and the peer-group size study. The inspection workflow of FR-20 is implemented by \texttt{crop\_inspection.py}. A sample covering high, medium and low scores is drawn; the outcome of an inspection is recorded as a candidate label, with the inspector and date; and Precision@k is computed on the inspected fields. Test data are all that it has been run on. By district and stage, the local results explorer shows the score distribution, the reasons and the alerts. In line with FR-13, it labels the top 10\% of scores as ``Alert'' (an inspection budget, not a diagnosis).
+
+\subsection{Implemented, Deviations and Not Implemented}
+Run on real data, and implemented, are the cohort and exclusion log, the Sentinel-2 extraction, indices, features, peer groups, the scorer and both baselines, along with experiments E6 to E8 without labels. Threshold calibration and classification metrics on real fields (need Dataset B) are not implemented. Nor are the supervised random forest, the foreign-model baseline of E9, or any use of locust data. Two deviations from Section~\ref{sec:crop} are known. The first concerns the fallback peer group, formed from the fields left over after the finer levels. As a result, 5 of the 104 groups, holding 42 fields in total, have fewer than 15 fields. Weaker peer statistics underlie the scores of those fields, and the effect has not been measured separately. The second concerns the Isolation Forest, which is fitted on all scored fields. No labels exist from which a training partition could be defined. Although the district-disjoint partition and its leakage check are implemented and tested, they are applied only once labels exist.
+
+\section{Test Cases}\label{sec:impl_tests}
+Places where an error would silently inflate the results are the target of the tests. They include calendar and window arithmetic, leakage between training and evaluation data, the handling of unknown cells, the inputs available at a forecast origin, and the metrics. Where possible, small synthetic examples with known answers are used. A few tests check the real data files instead; one checks, for example, that the event totals loaded into the label builder equal those in the CSV files. Every test case of both modules is listed in Tables~\ref{tab:tc_anomalycube} to~\ref{tab:tc_croppeerspartitionsandscorer}, in the standard test-case format, with its purpose and result. Since three test functions are run for several inputs each, the 67 test functions give 75 test runs; the 52 runs of TC01 to TC45 were run again for this report and all passed, the 12 runs of TC56 to TC67 (crop module) were also run again and all passed, and the 11 runs of TC46 to TC55, which need PyTorch, passed when the whole suite was last run on the training machine in October 2026 (noted in the Comments row of their tables).
+
+\newcommand{\tcbox}[1]{\ifx p#1$\boxtimes$\else$\square$\fi}
+\newcommand{\tcstatus}{\tcbox{p}~Passed\quad\tcbox{n}~Failed\quad\tcbox{n}~Not Executed}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC01--TC07: anomaly cube}\label{tab:tc_anomalycube}\\
+\endfirsthead
+\caption[]{Test cases TC01--TC07: anomaly cube (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Anomaly Cube}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_features.py}}\\ \hline
+Test Case ID & TC01--TC07 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Hamza Hussain\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC2\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that the anomaly cube built from the MODIS and ERA5-Land inputs is aligned in time, uses only the climatology years and handles missing values.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{features.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas and pytest on a laptop-class computer with two CPU cores and no GPU}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{Small synthetic cubes with known values have the same layout as the real inputs.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The configuration (grid, time steps and climatology years 2001--2019) is loaded.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC01 & Shapes and alignment of the cube & \multicolumn{2}{L{7.3cm}|}{Steps, channels, rows and columns as configured; MODIS and ERA5-Land steps aligned}\\ \hline
+TC02 & Climatology never uses years outside 2001--2019 & \multicolumn{2}{L{7.3cm}|}{Changing a value in a year outside the climatology changes no mean, standard deviation or earlier anomaly}\\ \hline
+TC03 & Anomalies are centred on the climatology years & \multicolumn{2}{L{7.3cm}|}{Mean anomaly over the climatology years is close to zero}\\ \hline
+TC04 & Missing MODIS values & \multicolumn{2}{L{7.3cm}|}{Value set to 0 and mask set to 0}\\ \hline
+TC05 & Clipping and missing values & \multicolumn{2}{L{7.3cm}|}{All anomalies within $\pm5$; no NaN in the cube}\\ \hline
+TC06 & Mismatched step lists & \multicolumn{2}{L{7.3cm}|}{Building the cube is refused}\\ \hline
+TC07 & Input window & \multicolumn{2}{L{7.3cm}|}{The last input step ends exactly at the forecast origin}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{All checks use synthetic inputs with known answers.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC08--TC16: calendar and grid}\label{tab:tc_calendarandgrid}\\
+\endfirsthead
+\caption[]{Test cases TC08--TC16: calendar and grid (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Calendar and Grid}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_labels.py}}\\ \hline
+Test Case ID & TC08--TC16 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Muhammad Faizan\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC2\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check the 16-day calendar, the forecast origins, the target windows and the mapping of points to grid cells.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{labels.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas and pytest on a laptop-class computer with two CPU cores and no GPU}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{The MODIS 16-day composite dates define the calendar of the whole module.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The configuration (study box, cell size and horizons) is loaded.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC08 & 16-day calendar & \multicolumn{2}{L{7.3cm}|}{23 composites per year on MODIS days}\\ \hline
+TC09 & Last composite of a year & \multicolumn{2}{L{7.3cm}|}{Cut at 1 January}\\ \hline
+TC10 & Forecast origins & \multicolumn{2}{L{7.3cm}|}{Unique and increasing; 16 days apart except for the short step at the end of a year}\\ \hline
+TC11 & Target window arithmetic & \multicolumn{2}{L{7.3cm}|}{Window starts 28, 42 or 56 days after the origin and lasts 16 days}\\ \hline
+TC12 & Grid shape & \multicolumn{2}{L{7.3cm}|}{28 rows and 24 columns}\\ \hline
+TC13 & Point to cell (several points) & \multicolumn{2}{L{7.3cm}|}{Each point falls in the expected row and column}\\ \hline
+TC14 & Points outside the box (several points) & \multicolumn{2}{L{7.3cm}|}{No cell is returned}\\ \hline
+TC15 & Cell corner and point inside it & \multicolumn{2}{L{7.3cm}|}{Same cell}\\ \hline
+TC16 & Corner not on the grid & \multicolumn{2}{L{7.3cm}|}{Rejected with an error}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{TC13 and TC14 are each run for several points.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC17--TC28: blocks and labels}\label{tab:tc_blocksandlabels}\\
+\endfirsthead
+\caption[]{Test cases TC17--TC28: blocks and labels (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Blocks and Labels}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_labels.py}}\\ \hline
+Test Case ID & TC17--TC28 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Hamza Hussain\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC2, UC3\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that the development blocks are disjoint and leak-free and that the any-stage and breeding labels follow the rules of Section~\ref{sec:locust}.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{labels.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas and pytest on a laptop-class computer with two CPU cores and no GPU}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{The synthetic records cover every labelling rule; the FAO files are the 2026 retrieval.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The configuration is loaded; the FAO observation files are present for TC27 and TC28.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC17 & Block assignment & \multicolumn{2}{L{7.3cm}|}{Windows inside a block get that block}\\ \hline
+TC18 & Blocks & \multicolumn{2}{L{7.3cm}|}{Disjoint and in time order}\\ \hline
+TC19 & Leakage between blocks & \multicolumn{2}{L{7.3cm}|}{No training label window reaches validation or test; no validation window reaches test}\\ \hline
+TC20 & Embargo & \multicolumn{2}{L{7.3cm}|}{Every window that straddles a boundary is removed}\\ \hline
+TC21 & Window edges & \multicolumn{2}{L{7.3cm}|}{Windows are half-open: an event on the end date is excluded}\\ \hline
+TC22 & Positive and absence in one cell & \multicolumn{2}{L{7.3cm}|}{Positive wins; an absence alone gives a negative}\\ \hline
+TC23 & Breeding target & \multicolumn{2}{L{7.3cm}|}{A cell with only adult records is not a breeding positive}\\ \hline
+TC24 & Horizons & \multicolumn{2}{L{7.3cm}|}{The three horizons use different windows}\\ \hline
+TC25 & Region mask & \multicolumn{2}{L{7.3cm}|}{Labels outside the mask are unknown}\\ \hline
+TC26 & Label invariants & \multicolumn{2}{L{7.3cm}|}{Every positive is known; labels and masks are 0 or 1}\\ \hline
+TC27 & Real data totals & \multicolumn{2}{L{7.3cm}|}{Event totals in the label builder equal those in the FAO CSV files}\\ \hline
+TC28 & Real record & \multicolumn{2}{L{7.3cm}|}{A known record lands in the expected cell and window}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{TC27 and TC28 read the real FAO files; the other steps use synthetic records.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC29--TC37: metrics and baselines}\label{tab:tc_metricsandbaselines}\\
+\endfirsthead
+\caption[]{Test cases TC29--TC37: metrics and baselines (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Metrics and Baselines}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_metrics\_and\_models.py}}\\ \hline
+Test Case ID & TC29--TC37 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Muhammad Faizan\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC3\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that every metric is computed on known cells only and agrees with hand-computed values, and that the samples and the prior baseline are valid.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{metrics.py} and \texttt{baselines.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas and pytest on a laptop-class computer with two CPU cores and no GPU}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{Hand-computed values on small examples are correct.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The label builder has passed its tests (TC08--TC28).}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC29 & Perfect ranking & \multicolumn{2}{L{7.3cm}|}{PR-AUC and best F1 equal 1}\\ \hline
+TC30 & Unknown cells & \multicolumn{2}{L{7.3cm}|}{Changing predictions at unknown cells changes no metric}\\ \hline
+TC31 & Recall at alert area & \multicolumn{2}{L{7.3cm}|}{Counts the top $q\%$ of known cells}\\ \hline
+TC32 & Tolerant metrics & \multicolumn{2}{L{7.3cm}|}{A forecast next to a positive is credited}\\ \hline
+TC33 & Brier score & \multicolumn{2}{L{7.3cm}|}{Equals the hand-computed value}\\ \hline
+TC34 & Block bootstrap & \multicolumn{2}{L{7.3cm}|}{Deterministic for a seed; interval brackets the estimate}\\ \hline
+TC35 & Samples & \multicolumn{2}{L{7.3cm}|}{Each sample has one block and valid labels}\\ \hline
+TC36 & Inputs and origins & \multicolumn{2}{L{7.3cm}|}{No input extends past its origin; training origins precede validation}\\ \hline
+TC37 & B0 prior & \multicolumn{2}{L{7.3cm}|}{A probability map with a sensible mean}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{The block bootstrap is checked with a fixed seed.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC38--TC41: rolling-origin protocol}\label{tab:tc_rollingoriginprotocol}\\
+\endfirsthead
+\caption[]{Test cases TC38--TC41: rolling-origin protocol (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Rolling-Origin Protocol}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_rolling.py}}\\ \hline
+Test Case ID & TC38--TC41 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Hamza Hussain\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC3\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that the rolling-origin evaluation never trains on a label that was not fully observed before the evaluation origin.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{rolling.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas and pytest on a laptop-class computer with two CPU cores and no GPU}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{The evaluation period is 2019--2020, split into groups of six origins.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The calendar and label tests have passed.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC38 & Training labels at each evaluation origin & \multicolumn{2}{L{7.3cm}|}{Every training label was fully observed before the origin}\\ \hline
+TC39 & Evaluation set & \multicolumn{2}{L{7.3cm}|}{Lies inside 2019--2020; groups partition it}\\ \hline
+TC40 & Evaluation labels & \multicolumn{2}{L{7.3cm}|}{Never in the training set of their own group}\\ \hline
+TC41 & Cut-off & \multicolumn{2}{L{7.3cm}|}{Windows ending after the cut-off are excluded}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{These steps guard the leakage controls of Section~\ref{sec:locust}.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC42--TC45: recent sightings}\label{tab:tc_recentsightings}\\
+\endfirsthead
+\caption[]{Test cases TC42--TC45: recent sightings (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Recent Sightings}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_sightings.py}}\\ \hline
+Test Case ID & TC42--TC45 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Muhammad Faizan\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC2, UC3\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that the recent-sightings channels use only records dated before the forecast origin and that the persistence baseline ranks cells correctly.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{sightings.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas and pytest on a laptop-class computer with two CPU cores and no GPU}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{Record dates in the FAO files are observation dates.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The FAO observation files are present for TC45.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC42 & Record on the origin date & \multicolumn{2}{L{7.3cm}|}{Not in the step that ends at the origin}\\ \hline
+TC43 & Sightings channels & \multicolumn{2}{L{7.3cm}|}{Any stage, hopper or band, and surveyed are kept apart}\\ \hline
+TC44 & Persistence ranking & \multicolumn{2}{L{7.3cm}|}{Recent records above old ones, cells without records lowest}\\ \hline
+TC45 & Real sightings & \multicolumn{2}{L{7.3cm}|}{Aligned with the input steps}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{TC45 reads the real FAO files.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC46--TC51: neural models}\label{tab:tc_neuralmodels}\\
+\endfirsthead
+\caption[]{Test cases TC46--TC51: neural models (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Neural Models}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_nn\_models.py}}\\ \hline
+Test Case ID & TC46--TC51 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Hamza Hussain\\ \hline
+Test Date & Dec. 2026 & Use Case Reference(s) & UC3\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check the size, output shape, masked loss and input variants of the ConvLSTM and the per-cell LSTM, and that fitting at a cut-off uses no later label.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{nn\_\allowbreak{}models.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with PyTorch, NumPy and pytest on a laptop-class computer (CPU only)}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{PyTorch is installed; the configuration gives six, nine or eleven input channels.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The dataset and the rolling-origin tests have passed.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC46 & Parameter count & \multicolumn{2}{L{7.3cm}|}{265{,}539 parameters for the ConvLSTM with six input channels}\\ \hline
+TC47 & Output shape (both networks) & \multicolumn{2}{L{7.3cm}|}{Three maps of $28\times24$ per sample}\\ \hline
+TC48 & Masked loss & \multicolumn{2}{L{7.3cm}|}{Unknown cells contribute nothing}\\ \hline
+TC49 & ConvLSTM cell & \multicolumn{2}{L{7.3cm}|}{Constant input gives a spatially constant output away from the borders}\\ \hline
+TC50 & Fitting at a cut-off & \multicolumn{2}{L{7.3cm}|}{No label whose window ends after the cut-off is used}\\ \hline
+TC51 & Input variants & \multicolumn{2}{L{7.3cm}|}{6, 9 and 11 channels; no sighting dated on or after the origin}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{First run on the training machine in October 2026; run again for this report on 6 December 2026, and all passed.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC52--TC55: prototype}\label{tab:tc_prototype}\\
+\endfirsthead
+\caption[]{Test cases TC52--TC55: prototype (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Prototype}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_prototype.py}}\\ \hline
+Test Case ID & TC52--TC55 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Muhammad Faizan\\ \hline
+Test Date & Dec. 2026 & Use Case Reference(s) & UC4\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that the prototype produces valid live and replayed forecasts and that the web application serves the page, the forecast and the map.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, prototype application}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with PyTorch, NumPy and pytest on a laptop-class computer (CPU only)}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{Trained model weights and stored rolling-origin forecasts are available.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The neural-model tests have passed.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC52 & Live forecast & \multicolumn{2}{L{7.3cm}|}{Three finite maps with values in $[0,1]$; persistence map valid}\\ \hline
+TC53 & Replay forecast & \multicolumn{2}{L{7.3cm}|}{Matches the stored rolling-origin forecast}\\ \hline
+TC54 & Origin outside the evaluation period & \multicolumn{2}{L{7.3cm}|}{Replay falls back to live mode}\\ \hline
+TC55 & Web application & \multicolumn{2}{L{7.3cm}|}{Serves the page, the JSON forecast and a PNG map; rejects an unknown origin}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{First run on the training machine in October 2026; run again for this report on 6 December 2026, and all passed.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC56--TC61: crop preprocessing and features}\label{tab:tc_croppreprocessingandfeatures}\\
+\endfirsthead
+\caption[]{Test cases TC56--TC61: crop preprocessing and features (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Crop Preprocessing and Features}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_crop\_methodology.py, test\_verification.py}}\\ \hline
+Test Case ID & TC56--TC61 & QA Test Engineer & Muhammad Faizan\\ \hline
+Test Case Version & 1.0 & Reviewed By & Hamza Hussain\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC5\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check the vegetation indices, the quality mask, the gap filling, the season window and the temporal summaries of the crop pipeline.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Crop Abnormality Screening Module, preprocessing and features}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas, scikit-learn and pytest on a laptop-class computer}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{Synthetic reflectances and curves with hand-checked answers represent the Sentinel-2 field series.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The crop configuration (season, composite length and minimum coverage) is loaded.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC56 & Vegetation indices on reflectances with known answers & \multicolumn{2}{L{7.3cm}|}{NDVI, NDRE, GNDVI, NDMI and OSAVI equal the hand-computed values; zero denominator gives NaN}\\ \hline
+TC57 & Quality mask & \multicolumn{2}{L{7.3cm}|}{Implausible reflectances and composites with too few valid pixels are blanked and counted}\\ \hline
+TC58 & Short gaps & \multicolumn{2}{L{7.3cm}|}{Gaps of up to two composites are interpolated; a gap of three is left open}\\ \hline
+TC59 & Long gaps & \multicolumn{2}{L{7.3cm}|}{Filled with the median of the training peers, not from a non-training outlier; the missing-data flag is set}\\ \hline
+TC60 & Composites outside the field's season & \multicolumn{2}{L{7.3cm}|}{Ignored in the features and in the coverage}\\ \hline
+TC61 & Temporal summaries on a synthetic curve & \multicolumn{2}{L{7.3cm}|}{Maximum, day of maximum, green-up and senescence slopes and largest rise and fall equal the hand-checked values}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{All checks use synthetic inputs with known answers.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC62--TC67: crop peers, partitions and scorer}\label{tab:tc_croppeerspartitionsandscorer}\\
+\endfirsthead
+\caption[]{Test cases TC62--TC67: crop peers, partitions and scorer (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Crop Peers, Partitions and Scorer}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_crop\_methodology.py, test\_verification.py}}\\ \hline
+Test Case ID & TC62--TC67 & QA Test Engineer & Muhammad Faizan\\ \hline
+Test Case Version & 1.0 & Reviewed By & Hamza Hussain\\ \hline
+Test Date & Nov. 2026 & Use Case Reference(s) & UC5, UC6\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check the peer-group fallback, the peer normalisation, the district-disjoint partition, the determinism of the Isolation Forest and the threshold selection.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Crop Abnormality Screening Module, peer groups and scorer}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with NumPy, pandas, scikit-learn and pytest on a laptop-class computer}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{Partitions and thresholds are used only once verified labels exist.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The preprocessing and feature tests (TC56--TC61) have passed.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC62 & Peer-group fallback & \multicolumn{2}{L{7.3cm}|}{A district with too few fields falls back to the province-level group}\\ \hline
+TC63 & Peer normalisation & \multicolumn{2}{L{7.3cm}|}{Missing-data flags pass through unscaled; zero spread gives no blow-up of the scores}\\ \hline
+TC64 & District-disjoint partition with labels & \multicolumn{2}{L{7.3cm}|}{Held-out districts never occur in training; without labels all fields are training fields and the mode is recorded}\\ \hline
+TC65 & Groups never cross partitions & \multicolumn{2}{L{7.3cm}|}{No group is split between training and evaluation; a violation raises a leakage error}\\ \hline
+TC66 & Deterministic Isolation Forest & \multicolumn{2}{L{7.3cm}|}{The same seed gives identical scores; the per-group variant scores every field}\\ \hline
+TC67 & Threshold selection & \multicolumn{2}{L{7.3cm}|}{Maximum F1 with the recall tie-break; refused when labels contain one class only}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{TC64 and TC67 also check the behaviour when no labels or only one class exist.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC68--TC70: prototype interfaces}\label{tab:tc_prototypeinterfaces}\\
+\endfirsthead
+\caption[]{Test cases TC68--TC70: prototype interfaces (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Prototype Interfaces}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_prototype.py}}\\ \hline
+Test Case ID & TC68--TC70 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Not yet reviewed\\ \hline
+Test Date & Dec. 2026 & Use Case Reference(s) & UC4\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check that the screens of the web application receive the data they need and that the exported model is the R$^*$ ensemble that passed the rule.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, prototype application}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with PyTorch, NumPy and pytest on a laptop-class computer (CPU only)}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{The exported R$^*$ model and the stored rolling-origin forecasts of its five seeds are available.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The prototype tests TC52--TC55 have passed.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC68 & Data interface of the screens & \multicolumn{2}{L{7.3cm}|}{Metadata, results, labels, coverage and the decision table are served; only R$^*$ is marked as passing; eight refits are listed}\\ \hline
+TC69 & Inputs, backtest and what-if & \multicolumn{2}{L{7.3cm}|}{Backtest PR-AUC equals the seed ensemble of the decision table (0.604, 0.576, 0.551); no edit gives no change; a reported sighting raises the risk at its cell at every horizon}\\ \hline
+TC70 & Exported model & \multicolumn{2}{L{7.3cm}|}{The model file holds the five seeds of R$^*$ with the tuned configuration and the cut-off of the last refit}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{Run for this report on 6 December 2026; all passed.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+{\setstretch{1.0}\normalsize
+\begin{longtable}{|L{2.7cm}|L{4.6cm}|L{2.8cm}|L{3.9cm}|}
+\caption{Test cases TC71--TC81: pre-registered follow-up}\label{tab:tc_prereg}\\
+\endfirsthead
+\caption[]{Test cases TC71--TC81: pre-registered follow-up (continued)}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|c|}{Pre-Registered Follow-Up}\\ \hline
+\multicolumn{4}{|c|}{Reference: \texttt{test\_nn\_models.py, test\_metrics\_and\_models.py, test\_sightings.py}}\\ \hline
+Test Case ID & TC71--TC81 & QA Test Engineer & Mahhee Ibn Ahmar Bukhari\\ \hline
+Test Case Version & 1.0 & Reviewed By & Not yet reviewed\\ \hline
+Test Date & Dec. 2026 & Use Case Reference(s) & UC3\\ \hline
+Revision History & \multicolumn{3}{L{11.9cm}|}{None (first version)}\\ \hline
+Objective & \multicolumn{3}{L{11.9cm}|}{Check the models, the losses, the development period and the statistics of the pre-registered follow-up, and that no development run can reach the 2019--2020 test years.}\\ \hline
+Product/\allowbreak Ver/\allowbreak Module & \multicolumn{3}{L{11.9cm}|}{AgriWatch FYP-I prototype, Locust Risk Module, \texttt{nn\_\allowbreak{}models.py}, \texttt{metrics.py}, \texttt{tuning.py}}\\ \hline
+Environment & \multicolumn{3}{L{11.9cm}|}{Python 3 with PyTorch, NumPy and pytest on a laptop-class computer (CPU only)}\\ \hline
+Assumptions & \multicolumn{3}{L{11.9cm}|}{PyTorch is installed; the configuration gives eleven input channels, or twelve for R.}\\ \hline
+Pre-Requisite & \multicolumn{3}{L{11.9cm}|}{The neural-model tests TC46--TC51 have passed.}\\ \hline
+Step No. & Execution Description & \multicolumn{2}{L{7.3cm}|}{Procedure Result}\\ \hline
+TC71 & Output shape of G, U and R (three runs) & \multicolumn{2}{L{7.3cm}|}{Three maps of $28\times24$ per sample}\\ \hline
+TC72 & R before training & \multicolumn{2}{L{7.3cm}|}{Equals the clipped persistence map at every horizon ($a_h=1$, $b_h=0$, zero correction)}\\ \hline
+TC73 & Persistence channel & \multicolumn{2}{L{7.3cm}|}{Equals the map of the persistence baseline at every input step, for a sample of each target}\\ \hline
+TC74 & Persistence of an edited history & \multicolumn{2}{L{7.3cm}|}{The map computed from a sightings history equals the baseline's prediction}\\ \hline
+TC75 & Paired bootstrap and Holm correction & \multicolumn{2}{L{7.3cm}|}{Identical forecasts never win ($p=1$); a clearly better forecast has an interval above zero and $p<0.01$; Holm values equal the hand-computed ones}\\ \hline
+TC76 & Device selection & \multicolumn{2}{L{7.3cm}|}{The device is taken from the argument, or else from the environment variable}\\ \hline
+TC77 & Default settings & \multicolumn{2}{L{7.3cm}|}{The default configuration of the grid equals the Wave B settings}\\ \hline
+TC78 & Grid configurations (nine runs) & \multicolumn{2}{L{7.3cm}|}{Wider and deeper networks of the three tuned models build and produce three maps}\\ \hline
+TC79 & Focal loss & \multicolumn{2}{L{7.3cm}|}{Equals the cross-entropy when the focusing factor is zero and is smaller than it otherwise}\\ \hline
+TC80 & Development period & \multicolumn{2}{L{7.3cm}|}{No development origin, training label or cut-off reaches the 2019--2020 test years}\\ \hline
+TC81 & Run names & \multicolumn{2}{L{7.3cm}|}{Names of earlier runs are unchanged; development runs are kept apart from test runs}\\ \hline
+Comments & \multicolumn{3}{L{11.9cm}|}{TC71 and TC78 are each run for several models. Run for this report on 6 December 2026; all passed.}\\ \hline
+\multicolumn{4}{|c|}{\tcstatus}\\ \hline
+\end{longtable}}
+
+\section{Test Metrics}\label{sec:test_metrics}
+Table~\ref{tab:test_metrics} summarises the test cases of Section~\ref{sec:impl_tests}. All 81 test cases were executed and all of them passed; because five test functions are run for several inputs each, they amount to 99 test runs. No test case failed, so the test case defect density is 0\%. Defects found and fixed during development were not logged, so the test case effectiveness cannot be computed and is reported as not measured. Table~\ref{tab:traceability} traces each use case of Chapter~\ref{ch:srs} to the test-case tables that exercise it, as recorded in the Use Case Reference(s) row of each table. UC1 and UC7 are not covered by any automated test case.
+
+\begin{table}[htbp]
+\centering
+\caption{Test metrics}\label{tab:test_metrics}
+{\setstretch{1.0}\normalsize
+\begin{tabular}{|L{8.2cm}|L{5.8cm}|}
+\hline
+Metric & Value\\ \hline
+Number of Test Cases & 81 (99 test runs)\\ \hline
+Number of Test Cases Passed & 81\\ \hline
+Number of Test Cases Failed & 0\\ \hline
+Test Case Defect Density (failed $\times$ 100 / executed) & 0 $\times$ 100 / 81 = 0\%\\ \hline
+Test Case Effectiveness (defects found by tests $\times$ 100 / total defects) & Not measured\\ \hline
+Traceability Matrix & Table~\ref{tab:traceability}\\ \hline
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Traceability of use cases to test-case tables}\label{tab:traceability}
+{\setstretch{1.0}\normalsize
+\begin{tabular}{|L{1.6cm}|L{5.4cm}|L{7.0cm}|}
+\hline
+Use Case & Name & Test-Case Tables\\ \hline
+UC1 & Register and verify a data source & None\\ \hline
+UC2 & Build the locust dataset & Tables~\ref{tab:tc_anomalycube}, \ref{tab:tc_calendarandgrid}, \ref{tab:tc_blocksandlabels} and \ref{tab:tc_recentsightings}\\ \hline
+UC3 & Train and evaluate the locust models & Tables~\ref{tab:tc_blocksandlabels}, \ref{tab:tc_metricsandbaselines}, \ref{tab:tc_rollingoriginprotocol}, \ref{tab:tc_recentsightings}, \ref{tab:tc_neuralmodels} and \ref{tab:tc_prereg}\\ \hline
+UC4 & View a locust risk map & Tables~\ref{tab:tc_prototype} and \ref{tab:tc_prototypeinterfaces}\\ \hline
+UC5 & Build the wheat cohort and features & Tables~\ref{tab:tc_croppreprocessingandfeatures} and \ref{tab:tc_croppeerspartitionsandscorer}\\ \hline
+UC6 & Score fields and calibrate the threshold & Table~\ref{tab:tc_croppeerspartitionsandscorer}\\ \hline
+UC7 & Review ranked field alerts & None\\ \hline
+\end{tabular}}
+\end{table}
+
+\section{Conclusion}
+Small, tested Python modules that run on a laptop-class CPU or on free cloud GPUs make up the locust module. Its span is wide, from the SQL queries that retrieve the FAO records to the script that applies the pre-registered decision rule and a web prototype that displays the forecasts of the chosen model. Leakage and the handling of unknown cells receive the concentration of the tests, since errors there would make the results look better than they are. What this implementation produced is reported in Chapter~\ref{ch:results}.

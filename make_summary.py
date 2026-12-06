@@ -5,7 +5,7 @@ import numpy as np, pandas as pd
 OUT = "output"
 base = pd.read_csv(f"{OUT}/rolling_all_models.csv")
 rows = []
-for f in sorted(glob.glob(f"{OUT}/rolling_nn_*_sight_month_s*.csv")):
+for f in sorted(glob.glob(f"{OUT}/rolling_nn_*_sight_month*_s[0-9].csv")):     # includes R's sight_month_pers
     if f.endswith("_by_period.csv"):
         continue
     d = pd.read_csv(f)
@@ -33,5 +33,5 @@ for tgt in ["any", "breeding"]:
 L += ["Notes: the three-seed runs use 'sight_month' inputs (6 anomaly channels + 3 recent-sightings channels + sin/cos month).",
       "Bootstrap intervals for single runs are in output/rolling_nn_*.csv (columns pr_auc_lo, pr_auc_hi); they overlap persistence."]
 os.makedirs("docs", exist_ok=True)
-open("docs/RESULTS.md", "w").write("\n".join(L))
+open("docs/RESULTS.md", "w", encoding="utf-8").write("\n".join(L))
 print("\n".join(L))

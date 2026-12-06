@@ -1,0 +1,42 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}[scale=0.93,transform shape]
+\tikzset{ent/.style={draw=black!70, rectangle split, rectangle split parts=2, font=\scriptsize, align=left, fill=white, text width=3.5cm, inner sep=2.5pt}}
+\node[ent,fill=gray!12] (ds) at (0,0) {DATA\_SOURCE\nodepart{second}source\_id (PK), name, licence, access\_date, crs, checksum};
+\node[ent,fill=gray!12] (dv) at (5.6,0) {DATASET\_VERSION\nodepart{second}version\_id (PK), source\_id (FK), kind, path, config\_hash};
+\node[ent,fill=gray!12] (mr) at (11.2,0) {MODEL\_RUN\nodepart{second}run\_id (PK), version\_id (FK), module, model, seed, split\_id};
+\node[ent,fill=teal!10] (fao) at (0,-3.1) {FAO\_RECORD\nodepart{second}record\_id (PK), version\_id (FK), cell\_id (FK), obs\_date, stage, reliability, report\_id};
+\node[ent,fill=orange!12] (fs) at (5.6,-3.1) {FIELD\_SEASON\nodepart{second}fs\_id (PK), version\_id (FK), district, season, geometry\_type, stage, included, exclusion\_reason};
+\node[ent,fill=gray!12] (sc) at (11.2,-3.1) {SCORE\nodepart{second}run\_id (FK), entity\_id, horizon, value, partition};
+\node[ent,fill=teal!10] (gc) at (0,-6.2) {GRID\_CELL\nodepart{second}cell\_id (PK), row, col, lon\_min, lat\_min, in\_region};
+\node[ent,fill=orange!12] (fr) at (5.6,-6.2) {FEATURE\_ROW\nodepart{second}fs\_id (FK), feature\_name, value, peer\_group};
+\node[ent,fill=gray!12] (me) at (11.2,-6.2) {METRIC\nodepart{second}run\_id (FK), metric, horizon, value, ci\_low, ci\_high};
+\node[ent,fill=teal!10] (lc) at (0,-9.3) {LABEL\_CELL\nodepart{second}origin\_date, horizon, cell\_id (FK), y, m};
+\draw (ds) -- (dv) node[pos=0.12,above,font=\scriptsize]{1} node[pos=0.88,above,font=\scriptsize]{N};
+\draw (dv) -- (mr) node[pos=0.12,above,font=\scriptsize]{1} node[pos=0.88,above,font=\scriptsize]{N};
+\draw (dv.south west) -- (fao.north east) node[pos=0.1,left,font=\scriptsize]{1} node[pos=0.9,right,font=\scriptsize]{N};
+\draw (dv) -- (fs) node[pos=0.12,right,font=\scriptsize]{1} node[pos=0.88,right,font=\scriptsize]{N};
+\draw (fs) -- (fr) node[pos=0.12,right,font=\scriptsize]{1} node[pos=0.88,right,font=\scriptsize]{N};
+\draw (mr) -- (sc) node[pos=0.12,right,font=\scriptsize]{1} node[pos=0.88,right,font=\scriptsize]{N};
+\draw (mr.east) -- ++(0.55,0) |- (me.east) node[pos=0.05,above right,font=\scriptsize]{1} node[pos=0.95,above right,font=\scriptsize]{N};
+\draw (fao) -- (gc) node[pos=0.12,right,font=\scriptsize]{N} node[pos=0.88,right,font=\scriptsize]{1};
+\draw (gc) -- (lc) node[pos=0.12,right,font=\scriptsize]{1} node[pos=0.88,right,font=\scriptsize]{N};
+\end{tikzpicture}
+\end{document}

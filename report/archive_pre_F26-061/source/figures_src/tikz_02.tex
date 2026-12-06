@@ -1,0 +1,30 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}
+\draw[rounded corners=3pt,thick,fill=white] (0,0) rectangle (13.6,7.2);
+\draw[fill=gray!25] (0,6.5) rectangle (13.6,7.2); \node[font=\footnotesize,anchor=west] at (0.3,6.85) {AgriWatch dashboard --- S1 Overview map (wireframe)};
+\draw[fill=teal!10] (0.3,1.6) rectangle (8.9,6.2); \node[font=\footnotesize,align=center] at (4.6,4.7) {Map: locust risk map for the selected horizon\\ (cells coloured by predicted probability)\\ and, as a second layer, ranked wheat-field alerts};
+\foreach \x/\y in {1.8/3.1,3.0/3.6,5.2/2.8,6.4/3.4,7.5/2.3}{\fill[orange!70] (\x,\y) circle (0.12);}
+\draw[fill=white] (9.2,3.6) rectangle (13.3,6.2); \node[font=\footnotesize,align=left,anchor=north west] at (9.3,6.1) {Layers\\ $\square$ Locust risk, $h$ = 28 d\\ $\square$ Locust risk, $h$ = 42 d\\ $\square$ Locust risk, $h$ = 56 d\\ $\square$ Wheat field alerts};
+\draw[fill=white] (9.2,1.6) rectangle (13.3,3.4); \node[font=\footnotesize,align=left,anchor=north west] at (9.3,3.3) {Evidence level\\ Tier shown for this layer\\ and its limitations};
+\draw[fill=white] (0.3,0.2) rectangle (8.9,1.4); \node[font=\footnotesize,align=left,anchor=north west] at (0.4,1.3) {Time slider: forecast origin (16-day steps)\\ Overlay: observed FAO records};
+\draw[fill=white] (9.2,0.2) rectangle (13.3,1.4); \node[font=\footnotesize,align=center] at (11.25,0.8) {Go to S2 / S3};
+\end{tikzpicture}
+\end{document}

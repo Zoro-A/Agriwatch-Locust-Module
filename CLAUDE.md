@@ -1,7 +1,7 @@
 # AgriWatch locust module — project guide for Claude (run locally or in the cloud)
 
 Read this file first. It tells you what the project is, how to run and test it, how the code and data fit
-together, what the results are, and which mistakes to avoid. Last updated 22 Oct 2026.
+together, what the results are, and which mistakes to avoid. Last updated 6 Nov 2026.
 
 ## 1. What this is
 - **AgriWatch** is a FAST NUCES Lahore final-year project (F26-061). Team: Mahhee Ibn Ahmar Bukhari (23L-0990, leads the
@@ -9,15 +9,15 @@ together, what the results are, and which mistakes to avoid. Last updated 22 Oct
   (23L-0609). Supervisor: Ms. Umm e Amarrah.
 - **This folder**: forecast desert-locust presence risk on a **28×24 grid of 0.25° cells** (24–31°N, 68–74°E: Cholistan,
   Tharparkar and a margin of Indian Rajasthan) at **28, 42 and 56 days ahead**, with a ConvLSTM, against a ladder of baselines.
-- **Honesty rule (non-negotiable):** report results as they are. In the current results the ConvLSTM does **not** beat the simple
-  persistence baseline (see section 7). Never tune on evaluation data, never cherry-pick a seed, never claim "first/novel model".
+- **Honesty rule (non-negotiable):** report results as they are. The plain ConvLSTM does **not** beat the simple persistence
+  baseline; only the tuned persistence-residual ConvLSTM R* does, under the pre-registered rule (see section 7). Never tune on evaluation data, never cherry-pick a seed, never claim "first/novel model".
   The contribution is the open dataset/pipeline, the three-valued labels, and a leakage-safe rolling-origin evaluation.
 
 ## 2. Quick start
 ```
 python3 -m venv .venv && source .venv/bin/activate        # Windows: python -m venv .venv ; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt                           # numpy pandas pytest scikit-learn lightgbm torch matplotlib
-python -m pytest -q tests                                 # expect 63 passed (~15 s)
+python -m pytest -q tests                                 # expect 87 passed (~70 s)
 python3 prototype/app.py                                  # interactive prototype at http://127.0.0.1:8000
 ```
 Python 3.11/3.12. CPU only is fine (the ConvLSTM has 265,539 parameters; one multi-refit run takes ~25 min on 2 cores).
@@ -33,19 +33,24 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 | `sightings.py` | Recent-sightings channels (any / breeding / surveyed per step) → `output/sightings.npz` |
 | `dataset.py` | `Samples` class: (origin, horizon) samples, `window(k)`, `sight_window(k)`, Y/M arrays, block tags |
 | `baselines.py` | B0 prior, B1 logistic, B2 random forest, B2b LightGBM+neighbours, `Persistence`, S2/S2b with sightings |
-| `nn_models.py` | `ConvLSTMNet`, `CellLSTMNet`, `OriginData`, `masked_bce`, `NeuralRisk` (fit/predict), input variants |
+| `nn_models.py` | `ConvLSTMNet`, `CellLSTMNet`, and the pre-registered `ConvGRUNet` (G), `UNetSmall` (U), `ResidualConvLSTMNet` (R); `KINDS`, `OriginData`, `masked_bce`, `NeuralRisk` (fit/predict, CPU or CUDA via `pick_device` / `$AGRI_DEVICE`), input variants |
 | `metrics.py` | PR-AUC, recall@top-X% area, tolerant recall, Brier, block bootstrap, paired differences |
 | `rolling.py` | Rolling-origin protocol helpers (`eval_indices`, `make_groups`, `train_indices`) |
 | `run_baselines.py` | Baselines fitted on TRAIN, scored on VAL (development only) |
 | `run_rolling.py` | Rolling-origin evaluation of all baselines → `output/rolling_{target}.csv` |
-| `run_rolling_nn.py` | Rolling-origin ConvLSTM / per-cell LSTM (checkpoint + resume) |
+| `run_rolling_nn.py` | Rolling-origin run of any neural kind (convlstm, celllstm, convgru, unet, resconvlstm; checkpoint + resume) |
+| `run_jobs.py` | Pre-registered jobs, waves A, B, C1 (dev tuning grid, 192 runs), C2 (frozen configs, 5 seeds, test): `--list`, `--smoke`, runs locally or on every GPU in parallel |
+| `tuning.py` | Wave C: development period 2015–2016, the 32-config grid (width, depth, schedule, lr, loss), run naming, `frozen()` |
+| `select_configs.py` | Wave C selection from the dev runs only → `output/tune/frozen.json`, `docs/WAVE_C_SELECTION.md` |
+| `compare_models.py` | Applies the pre-registered decision rule (seed ensemble, paired bootstrap, Holm) → `docs/RESULTS_FINAL.md` |
+| `kaggle/` | `make_bundle.py` (dataset + kernel upload), `kaggle_entry.py` (runs the jobs on T4 x2), `README.md` (steps) |
 | `run_queue.sh` | Resumable queue of the sight_month seed runs (skips finished CSVs) |
 | `make_summary.py` | Builds `docs/RESULTS.md` from the CSVs |
 | `prototype/` | `app.py` (web app), `forecast_demo.py` (static dashboard), `export_model.py`, `model/*.pt`, `dashboard.html`, README |
 | `gee/extract_inputs.js` | Earth Engine extraction script (already run; outputs are in `data/inputs`) |
 | `queries.txt` | The BigQuery SQL used to pull the FAO catalogue |
-| `tests/` | 63 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
-| `docs/` | `RESULTS.md`, the revised report PDF |
+| `tests/` | 87 pytest tests (labels, features, rolling protocol, metrics, sightings, neural models, prototype) |
+| `docs/` | `PREREGISTRATION.md` (next models, fixed settings, decision rule), `RESULTS.md`, `RESULTS_FINAL.md`, the revised report PDF |
 | `output/`, `logs/` | Generated arrays, result CSVs, per-run logs |
 
 ## 4. Data (what each file is)
@@ -103,16 +108,48 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 Conclusion to state plainly: **the ConvLSTM does not beat persistence** (it ties at 56 d); bootstrap intervals are wide (~0.3–0.65) and
 overlap. The only apparent neural win (per-cell LSTM, breeding target, 56 d) is not claimable. Full tables: `docs/RESULTS.md`,
 `output/rolling_all_models.csv`, `output/rolling_nn_*.csv`.
-**Not run yet:** breeding-target ConvLSTM seeds, per-cell LSTM seeds 1–2 (run `./run_queue.sh`; it resumes from checkpoints).
+**Pre-registered follow-up (3 Nov 2026, `docs/PREREGISTRATION.md`, run on Kaggle T4 x2, all 25 runs done).** Seed mean ± sd /
+3-seed ensemble, any stage, PR-AUC at 28 / 42 / 56 d (persistence 0.526 / 0.470 / 0.430):
+| Model | Seed mean ± sd | Seed ensemble |
+|---|---|---|
+| R persistence-residual ConvLSTM | 0.526 ± 0.040 / 0.489 ± 0.024 / 0.457 ± 0.013 | 0.571 / 0.540 / 0.506 |
+| G ConvGRU | 0.452 / 0.453 / 0.447 | 0.492 / 0.480 / 0.470 |
+| M ConvLSTM | 0.445 / 0.432 / 0.428 | 0.485 / 0.458 / 0.439 |
+| U small U-Net | 0.454 / 0.448 / 0.412 | 0.423 / 0.415 / 0.399 |
+| B3 per-cell LSTM [sight_month] | 0.440 / 0.413 / 0.402 | 0.449 / 0.418 / 0.406 |
+**Under the pre-registered rule no model beats persistence** (Holm-corrected paired bootstrap, 12 comparisons). R is the best
+model and the only one above persistence at every horizon (ensemble Δ +0.045 / +0.069 / +0.077; uncorrected 95% CIs exclude 0
+at 42 and 56 d) with the best Brier and top-10% recall, but Holm p = 0.71 / 0.088 / 0.084, so it is reported as promising,
+not as a win. Say exactly that. Breeding target (descriptive): R leads too. Full table: `docs/RESULTS_FINAL.md`.
+Mid-term M seeds ran on CPU, the new runs on GPU (not bit-identical; noted in the pre-registration).
+**Wave C (pre-registered 4 Nov 2026, section C):** R, M and G are tuned on the 2015–2016 development period only
+(32 configs × 2 seeds each; 2017–2018 has too few positives, breeding is not tuned), the best config per model is frozen
+and committed, then run once on 2019–2020 with 5 seeds; the Holm family becomes 21. Never pick settings by test scores.
+**Wave C result (5 Nov 2026, 192 dev runs + 15 test runs on Kaggle; choices committed in 2f4c0a8 before the test):**
+| Model (tuned config) | Seed mean ± sd (5 seeds) | 5-seed ensemble | Δ ensemble vs persistence | Holm p |
+|---|---|---|---|---|
+| R* `w2-short-lo-bce` | 0.545 ± 0.043 / 0.515 ± 0.037 / 0.499 ± 0.037 | 0.604 / 0.576 / 0.551 | +0.077 / +0.106 / +0.121 | <0.001 at all three |
+| G* `w2-short-lo-focal` | 0.461 / 0.442 / 0.447 | 0.493 / 0.471 / 0.476 | −0.033 / +0.001 / +0.047 | ≥0.885 |
+| M* `w2-long-lo-focal` | 0.421 / 0.436 / 0.450 | 0.432 / 0.453 / 0.468 | −0.094 / −0.017 / +0.039 | 1.000 |
+**R* beats persistence overall (3 of 3 horizons) under the pre-registered rule**; it is the only model that does. Checks
+(descriptive): no bootstrap resample of 1,000 favoured persistence; all 10 three-seed subsets of R* also beat persistence, so the
+win is not just the larger ensemble. M* and G* did not carry their dev gains to the test (selection noise: factor effects on dev
+were ~0.01–0.03, seed sd ~0.03). Wave B R under the 21-comparison family: Holm p 1.000 / 0.136 / 0.126. Say it this way:
+R* is a learned correction on top of persistence, tested once on one outbreak period (2019–2020), any-stage target only;
+not a claim about quiet years, breeding, or operational use. Tables: `docs/RESULTS_FINAL.md`, `docs/WAVE_C_SELECTION.md`.
 
 ## 8. Prototype (`prototype/`)
-- `python3 prototype/app.py [--port 8000]`: pick an origin; **live** runs `prototype/model/convlstm_any_sight_month.pt` (seed 1, the
-  median seed; last refit, cut-off 2020-10-15); **replay** shows the stored rolling forecast made at that time
-  (`output/rolling_nn_preds_any_convlstm_sight_month_s1.npz`). Shows 28/42/56-day maps, persistence and recorded outcome.
-  JSON at `/api/forecast?origin=YYYY-MM-DD&mode=live|replay`, `/api/origins`.
+- `python3 prototype/app.py [--port 8000]`: the model is **R\*** (tuned persistence-residual ConvLSTM, `w2-short-lo-bce`), the
+  5-seed ensemble that passed the rule. **Live** runs `prototype/model/any_resconvlstm_sight_month_pers_w2-short-lo-bce.pt`
+  (seeds 0–4, last refit, cut-off 2020-10-15) and averages the 5 risk maps; **replay** averages the stored rolling forecasts
+  `output/rolling_nn_preds_any_resconvlstm_sight_month_pers_w2-short-lo-bce_s0..4.npz` (Backtest pooled PR-AUC 0.604 / 0.576 /
+  0.551 = the decision table). The JSON key for the model's maps is `model` (was `convlstm`); `/api/results` carries
+  `decision` from `output/decision_any.csv` (written by `compare_models.py`). The mid-term ConvLSTM still runs with
+  `--model prototype/model/convlstm_any_sight_month.pt --replay output/rolling_nn_preds_any_convlstm_sight_month_s1.npz`.
 - Live maps for origins **before 2020-10-15 were seen in training** and look better than they should; use replay for honest history.
-- `python3 prototype/forecast_demo.py` rebuilds the static `prototype/dashboard.html`. After a new run, re-export the model with
-  `python3 prototype/export_model.py output/ckpt_<tag>.pkl <seed>` (the checkpoint is deleted after packaging; rerun the model to get one).
+- `python3 prototype/forecast_demo.py` rebuilds the static `prototype/dashboard.html`. After a new run, re-export with
+  `python3 prototype/export_model.py output/ckpt_<tag>_s0.pkl ... _s4.pkl` (all seeds → one ensemble file). Checkpoints of Kaggle
+  runs stay in the kernel output (`kaggle kernels output ... --file-pattern 'ckpt_.*'`); they are not committed.
 - It is a research prototype, not an operational warning system.
 
 ## 9. Common tasks
@@ -120,7 +157,8 @@ overlap. The only apparent neural win (per-cell LSTM, breeding target, 56 d) is 
 python build_labels.py && python build_features.py && python sightings.py      # rebuild arrays from data/ (sightings.py writes output/sightings.npz when run as a script)
 python run_rolling.py any                                                      # baselines, rolling origin (also: breeding)
 python run_rolling_nn.py any convlstm sight_month 0                            # args: target kind variant seed
-./run_queue.sh                                                                 # remaining seed runs, resumable
+python run_jobs.py --list                                                      # pre-registered jobs; --wave A|B|all to run them
+python compare_models.py                                                       # decision rule -> docs/RESULTS_FINAL.md
 python make_summary.py                                                         # refresh docs/RESULTS.md
 python -m pytest -q tests
 ```
@@ -131,7 +169,8 @@ Outputs: `output/rolling_nn_{target}_{kind}[_{variant}_s{seed}].csv|.log|_by_per
 - **Never leak the future.** Anything fitted (climatology, scalers, models, thresholds) may use only data/labels available at the cut-off.
   Keep the no-future-label tests green. Hyperparameters are fixed in advance; do not tune on rolling results.
 - Keep `config.py` the single source of truth. Add new experiments as new variants/flags, not by editing old results.
-- Add a variant or model → add a test in `tests/`; keep the suite green (63 tests).
+- Add a variant or model → add a test in `tests/`; keep the suite green (87 tests). New models after 3 Nov 2026 must be
+  added to `docs/PREREGISTRATION.md` (or its Deviations section) before they are run.
 - Cloud/sandbox note: long runs can be killed by container restarts. Use the checkpoint/resume path and relaunch `run_queue.sh`.
   Do not use `pkill -f <script name>` from a tool call (it kills your own shell); use `pkill -x` or the PID.
 - Metrics are on **known cells only**; "unknown" is not "negative". Do not add random negatives without making it an explicit,
@@ -147,8 +186,12 @@ Outputs: `output/rolling_nn_{target}_{kind}[_{variant}_s{seed}].csv|.log|_by_per
 - **Literature story (report Ch. 3):** drivers (Klein, Kimathi 2020) → soil-moisture thresholds (Ellenburg 2021) → pseudo-absences for
   presence-only data (Barbet-Massin; Yusuf 2021) → tabular ML (LocustLens 2024) → **base paper Yusuf et al. 2024** (FAO records +
   environment series + images; 3D CNN, recurrent conv nets, fine-tuned Prithvi; F1 81.53%, Africa) → ConvLSTM (Shi 2015).
-- **Report/deck:** the revised report PDF is `docs/F26-061_AgriWatch_Report_Revised.pdf` (submitted version is not to be resubmitted).
-  Known stale text in the report: the constraints bullet says the FAO archive request is pending (resolved: the open catalogue returned
-  2004–2026), and NFR-03 says five seeds (three were run). The 17-slide presentation is a Slides artifact in the user's Claude account.
+- **Report/deck:** the current report is Deliverable 3, `report/F26-061.pdf`, with its LaTeX source in `report/F26-061_source/`
+  (3 Dec 2026; the reference for formatting; the team's PDF and `report/F26-061_source.zip` are kept unchanged). On 6 Dec 2026
+  the R* results were ported into `report/F26-061_source/` (build `report/F26-061_Rstar.pdf`, zip `report/F26-061_Rstar_source.zip`,
+  Claude's lines listed in `report/F26-061_DRAFTED_PASSAGES.md`; the team has not reviewed them yet). Earlier versions are in
+  `report/archive_pre_F26-061/`. The older revised PDF is `docs/F26-061_AgriWatch_Report_Revised.pdf`
+  (submitted version is not to be resubmitted).
+  The FAO-archive and NFR-03 seed wording that was stale in older versions is correct in F26-061. The 17-slide presentation is a Slides artifact in the user's Claude account.
 - **Open flags:** crop-module feature-summary interpretation needs Faizan's confirmation; supervisor agreement on the target/split
   change is pending; report Ch. 5 needs a v4 update if the ConvLSTM results are to go in.

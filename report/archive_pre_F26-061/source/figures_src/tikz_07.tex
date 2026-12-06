@@ -1,0 +1,36 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}[x=0.62cm,y=0.62cm]
+% 6x6 grid: 1 positive, 0 absence, u unknown
+\foreach \r/\row in {0/{u,u,0,u,u,u},1/{u,1,1,u,0,u},2/{0,u,1,u,u,u},3/{u,u,u,0,u,u},4/{u,0,u,u,u,0},5/{u,u,u,u,u,u}}{
+  \foreach \v [count=\c from 0] in \row {
+    \if\v 1 \def\fillc{red!55}\fi
+    \if\v 0 \def\fillc{blue!22}\fi
+    \if\v u \def\fillc{gray!22}\fi
+    \draw[fill=\fillc,draw=white,line width=0.8pt] (\c,-\r) rectangle ++(1,-1);
+    \if\v 1 \node at (\c+0.5,-\r-0.5) {\footnotesize 1};\fi
+    \if\v 0 \node at (\c+0.5,-\r-0.5) {\footnotesize 0};\fi
+  }}
+\node[font=\footnotesize,align=center] at (3,0.6) {label tensor $Y_h$ for one origin and horizon};
+\draw[fill=red!55,draw=white] (7.2,-1) rectangle ++(0.7,-0.7); \node[anchor=west,font=\footnotesize,align=left] at (8.0,-1.35) {positive: record of a target stage\\ in the target window ($y{=}1$, $m{=}1$)};
+\draw[fill=blue!22,draw=white] (7.2,-2.7) rectangle ++(0.7,-0.7); \node[anchor=west,font=\footnotesize,align=left] at (8.0,-3.05) {designated negative\\ ($y{=}0$, $m{=}1$)};
+\draw[fill=gray!22,draw=white] (7.2,-4.4) rectangle ++(0.7,-0.7); \node[anchor=west,font=\footnotesize,align=left] at (8.0,-4.75) {unknown: excluded from the loss\\ and metrics ($m{=}0$)};
+\end{tikzpicture}
+\end{document}

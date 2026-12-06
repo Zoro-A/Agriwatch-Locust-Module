@@ -11,6 +11,7 @@ const OUT_NAME = ['unknown', 'survey: none', 'locust recorded']
 
 export default function Forecast({ meta, sel, setSel }) {
   const g = meta.grid
+  const M = meta.model.code
   const T = useMapTheme()
   const { data, loading, err } = useForecast(sel.origin, sel.mode)
   const inputs = useInputs(sel.origin)
@@ -19,7 +20,7 @@ export default function Forecast({ meta, sel, setSel }) {
   const hz = sel.hz, cell = sel.cell
   const st = data?.stats?.[hz]
   const out = data?.outcome?.[hz] ?? null
-  const risk = data?.convlstm?.[hz]
+  const risk = data?.model?.[hz]
   const pers = data?.persistence
 
   const flagsC = useMemo(() => (risk ? topFlags(risk, q / 100) : null), [risk, q])
@@ -32,13 +33,13 @@ export default function Forecast({ meta, sel, setSel }) {
   const describe = (r, c) => (
     <>
       <div className="mono" style={{ color: 'var(--gold)' }}>{cellLat(g, r).toFixed(3)}°N {cellLon(g, c).toFixed(3)}°E</div>
-      <div>ConvLSTM risk <b>{fmt(risk[r][c], 2)}</b></div>
+      <div>{M} risk <b>{fmt(risk[r][c], 2)}</b></div>
       <div>Persistence <b>{fmt(pers[r][c], 2)}</b></div>
       {out && <div>Outcome <b>{OUT_NAME[out[r][c]]}</b></div>}
     </>
   )
   const winLabel = st?.window ? niceRange(st.window[0], st.window[1]) : null
-  const diff = st && st.pr_convlstm != null ? st.pr_convlstm - st.pr_persistence : null
+  const diff = st && st.pr_model != null ? st.pr_model - st.pr_persistence : null
   const chance = st && st.known ? st.pos / st.known : null
 
   return (
@@ -49,7 +50,7 @@ export default function Forecast({ meta, sel, setSel }) {
       {err ? <div className="callout" style={{ marginTop: 20 }}><p><b>Could not load this forecast.</b> {err}</p></div> : (
         <>
           <div className="maps">
-            <MapCard title="ConvLSTM forecast" sub={`Risk of locust presence, ${meta.horizons[hz]} days ahead · click a cell`} loading={loading}>
+            <MapCard title={`${M} forecast`} sub={`Risk of locust presence, ${meta.horizons[hz]} days ahead · click a cell`} loading={loading}>
               {data ? <GridMap grid={g} values={risk} mask={grey ? out : null} flags={flagsC} selected={cell} onSelect={select} describe={describe} /> : <Skel />}
             </MapCard>
             <MapCard title="Persistence rule" sub="Recent sightings only, no learning. Same map at every horizon." loading={loading}>
@@ -78,7 +79,7 @@ export default function Forecast({ meta, sel, setSel }) {
               <div className="v" style={{ fontSize: 26, marginTop: 4 }}>{winLabel ?? 'future window'}</div>
               <div className="l">{st?.known ? <><b>{st.known}</b> known cells · <b>{st.pos}</b> with locust ({Math.round(chance * 100)}%)</> : 'no recorded outcome for this window'}</div>
             </div>
-            <Score label="ConvLSTM PR-AUC" v={st?.pr_convlstm} chance={chance} color="var(--accent)" />
+            <Score label={`${M} PR-AUC`} v={st?.pr_model} chance={chance} color="var(--accent)" />
             <Score label="Persistence PR-AUC" v={st?.pr_persistence} chance={chance} color="var(--ink)" />
             <div className="metric">
               <div className="eyebrow">This forecast alone</div>
@@ -86,7 +87,7 @@ export default function Forecast({ meta, sel, setSel }) {
                 {diff == null ? '–' : `${diff >= 0 ? '+' : '−'}${Math.abs(diff).toFixed(2)}`}
               </div>
               <div className="l">
-                {diff == null ? 'needs both locust and non-locust cells' : diff >= 0 ? 'ConvLSTM ahead of persistence' : 'persistence ahead of ConvLSTM'}
+                {diff == null ? 'needs both locust and non-locust cells' : diff >= 0 ? `${M} ahead of persistence` : `persistence ahead of ${M}`}
                 {data?.mode === 'live' && data?.in_training && diff != null && <> · <b>not a fair test:</b> this date was in the training data</>}
               </div>
             </div>
@@ -100,7 +101,7 @@ export default function Forecast({ meta, sel, setSel }) {
               {capC ? (
                 capC.pos ? (
                   <div style={{ marginTop: 10 }}>
-                    <Capture label="ConvLSTM" hit={capC.hit} pos={capC.pos} color="var(--accent)" />
+                    <Capture label={M} hit={capC.hit} pos={capC.pos} color="var(--accent)" />
                     <Capture label="Persistence" hit={capP.hit} pos={capP.pos} color="var(--ink)" />
                     <Capture label="Random pick" hit={Math.round((q / 100) * capC.pos)} pos={capC.pos} color="var(--line-2)" approx />
                     <p className="chart-note">Share of the {capC.pos} cells with a recorded locust that fall inside the flagged area. Ties in the risk are broken at random.</p>
@@ -139,7 +140,7 @@ export default function Forecast({ meta, sel, setSel }) {
                     <tbody>
                       {meta.horizons.map((h, j) => (
                         <tr key={h} className={j === hz ? 'hl' : ''}>
-                          <td>{h} d</td><td>{fmt(data.convlstm[j][cell.r][cell.c], 2)}</td><td>{fmt(data.persistence[cell.r][cell.c], 2)}</td>
+                          <td>{h} d</td><td>{fmt(data.model[j][cell.r][cell.c], 2)}</td><td>{fmt(data.persistence[cell.r][cell.c], 2)}</td>
                           <td>{data.outcome?.[j] ? OUT_NAME[data.outcome[j][cell.r][cell.c]] : '–'}</td>
                         </tr>
                       ))}

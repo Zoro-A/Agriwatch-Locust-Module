@@ -1,0 +1,28 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}
+\node[shd, text width=3.4cm] (s1) at (0,0) {S1 Overview map\\ locust risk + alerts layer};
+\node[crp, text width=3.4cm] (s2) at (5.2,1.1) {S2 Wheat field alerts\\ ranked fields};
+\node[crp, text width=3.4cm] (s2b) at (10.4,1.1) {Field detail\\ series vs.\ peer band};
+\node[src, text width=3.4cm] (s3) at (5.2,-1.4) {S3 Evidence and data\\ manifest, tiers, results};
+\node[box, text width=2.6cm] (ex) at (10.4,-1.4) {Export tables and figures};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s2b); \draw[arr] (s1) -- (s3); \draw[arr] (s3) -- (ex);
+\end{tikzpicture}
+\end{document}

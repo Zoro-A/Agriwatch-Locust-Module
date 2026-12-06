@@ -113,14 +113,15 @@ class Persistence:
         return self
 
     def predict(self, S, idx):
-        out = []
-        for k in idx:
-            h = S.sight_window(k)[:, self.channel].astype(np.float64)       # (12, R, W)
-            w = self.decay ** np.arange(h.shape[0] - 1, -1, -1)
-            own = np.tensordot(w, h, axes=(0, 0))
-            nb = maximum_filter(own, size=3, mode="constant")
-            out.append((own + self.neigh * nb) / (w.sum() * (1 + self.neigh)))
-        return np.stack(out)
+        return np.stack([self.score(S.sight_window(k)[:, self.channel]) for k in idx])
+
+    def score(self, h):
+        """Persistence map from one sightings history h (12, R, W), oldest step first."""
+        h = np.asarray(h, dtype=np.float64)
+        w = self.decay ** np.arange(h.shape[0] - 1, -1, -1)
+        own = np.tensordot(w, h, axes=(0, 0))
+        nb = maximum_filter(own, size=3, mode="constant")
+        return (own + self.neigh * nb) / (w.sum() * (1 + self.neigh))
 
 
 def make_sighting_models(target: str, seed: int = 0, rf_trees: int = 300):

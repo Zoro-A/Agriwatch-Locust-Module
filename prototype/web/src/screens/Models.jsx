@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react'
 import { Info } from '../components/Icons.jsx'
-import { CONVLSTM_SEEDS, GROUPS, MODEL_INFO, PERSISTENCE, prevalence } from '../stats.js'
+import { GROUPS, MODEL_INFO, PERSISTENCE, decisionRow, fmtP, modelOfCode, passes, prevalence } from '../stats.js'
 import { fmt, mean, sd } from '../util.js'
 
-const COLOR = { env: '#b4bcc7', sight: '#8da2c0', 'nn-env': '#8fb0e6', 'nn-sight': '#1f5fbf' }
+const COLOR = { env: '#b4bcc7', sight: '#8da2c0', 'nn-env': '#8fb0e6', 'nn-sight': '#5f86c4', 'nn-tuned': '#1f5fbf' }
 const ORDER = Object.keys(MODEL_INFO)
 
 /** Rows for one target and horizon: single runs from rolling_all_models.csv, multi-seed models from the seed CSVs. */
@@ -12,12 +12,13 @@ function buildRows(results, target, h) {
   for (const model of ORDER) {
     const info = MODEL_INFO[model]
     const seeds = results.seeds.filter((r) => r.target === target && r.model === model && r.horizon === h)
-    if (model.includes('[sight_month]')) {
+    if (model.includes('[sight_month')) {
       if (!seeds.length) continue
       const v = seeds.map((s) => s.pr_auc)
       const avg = (k) => mean(seeds.map((s) => s[k]).filter((x) => x != null))
+      const dec = target === 'any' ? decisionRow(results, info.code, h) : null
       rows.push({ model, ...info, name: seeds.length > 1 ? info.name : `${info.name} (1 seed)`, value: mean(v), sd: sd(v), dots: v, n: seeds.length,
-        lift: avg('lift'), recall: avg('recall@10%'), brier: avg('brier') })
+        lift: avg('lift'), recall: avg('recall@10%'), brier: avg('brier'), dec, beats: passes(dec) })
     } else {
       const r = results.models.find((x) => x.target === target && x.model === model && x.horizon === h)
       if (!r) continue
@@ -28,7 +29,7 @@ function buildRows(results, target, h) {
 }
 
 function BarChart({ rows, chance, pers, onHover, hovered }) {
-  const W = 1000, LBL = 262, R = 24, rowH = 34, gh = 40
+  const W = 1000, LBL = 300, R = 24, rowH = 34, gh = 40
   const hiMax = Math.max(...rows.map((r) => r.hi ?? Math.max(r.value, ...(r.dots ?? [0]))), pers)
   const max = Math.ceil((hiMax + 0.02) * 10) / 10
   const X = (v) => LBL + (v / max) * (W - LBL - R)
@@ -72,6 +73,7 @@ function BarChart({ rows, chance, pers, onHover, hovered }) {
           <text x={X(it.r.hi ?? Math.max(it.r.value, ...(it.r.dots ?? [0]))) + 10} y={it.y + 22} fontFamily="var(--font-mono)" fontSize="13.5" fontWeight="600" fill="#14202b">
             {it.r.value.toFixed(3)}{it.r.n > 1 ? ` ±${it.r.sd.toFixed(3)}` : ''}
           </text>
+          {it.r.beats && <text x={33} y={it.y + 22} fontSize="15" fontWeight="700" fill="#1d7a46" aria-label="passes the pre-registered rule">✔</text>}
         </g>
       ))}
     </svg>
@@ -80,18 +82,19 @@ function BarChart({ rows, chance, pers, onHover, hovered }) {
 
 const PERIODS = ['2019H1', '2019H2', '2020H1', '2020H2']
 
-function PeriodChart({ results, h }) {
+function PeriodChart({ results, h, code }) {
+  const name = modelOfCode(code)
   const data = results.by_period.filter((r) => r.horizon === h && PERIODS.includes(r.period))
   const get = (model, p, seed) => data.find((r) => r.model === model && r.period === p && (seed == null || r.seed === seed))
-  const seedIds = [...new Set(data.filter((r) => r.model === CONVLSTM_SEEDS).map((r) => r.seed))].sort()
+  const seedIds = [...new Set(data.filter((r) => r.model === name).map((r) => r.seed))].sort()
   const W = 560, Ht = 316, L = 44, B = 68, T = 14, R = 14
   const X = (i) => L + ((i + 0.5) / PERIODS.length) * (W - L - R)
   const Y = (v) => T + (1 - v) * (Ht - T - B)
   const line = (pts) => pts.filter((p) => p.v != null).map((p, i) => `${i ? 'L' : 'M'}${X(p.i)} ${Y(p.v)}`).join(' ')
   const persPts = PERIODS.map((p, i) => ({ i, v: get(PERSISTENCE, p)?.pr_auc }))
-  const seedLines = seedIds.map((s) => PERIODS.map((p, i) => ({ i, v: get(CONVLSTM_SEEDS, p, s)?.pr_auc })))
+  const seedLines = seedIds.map((s) => PERIODS.map((p, i) => ({ i, v: get(name, p, s)?.pr_auc })))
   const meanPts = PERIODS.map((p, i) => {
-    const vs = seedIds.map((s) => get(CONVLSTM_SEEDS, p, s)?.pr_auc).filter((x) => x != null)
+    const vs = seedIds.map((s) => get(name, p, s)?.pr_auc).filter((x) => x != null)
     return { i, v: vs.length ? mean(vs) : null }
   })
   const bw = 62
@@ -120,7 +123,7 @@ function PeriodChart({ results, h }) {
   )
 }
 
-export default function Models({ results }) {
+export default function Models({ meta, results }) {
   const [target, setTarget] = useState('any')
   const [hi, setHi] = useState(0)
   const h = [28, 42, 56][hi]
@@ -132,7 +135,15 @@ export default function Models({ results }) {
   const best = neural.reduce((b, r) => (b == null || r.value > b.value ? r : b), null)
   const detail = hover || pers
 
-  const verdict = best.value > pers.value
+  const code = meta.model.code
+  const winners = rows.filter((r) => r.beats)
+  const verdict = winners.length
+    ? <>{winners.map((w) => (
+        <span key={w.code}><b>{w.code}, the tuned {w.name}</b>, beats persistence at {h} days under the pre-registered rule: its {w.dec.n}-seed ensemble scores {fmt(w.dec.ens)} against {fmt(pers.value)} (difference {w.dec.diff >= 0 ? '+' : ''}{fmt(w.dec.diff)}, 95% interval {fmt(w.dec.lo)} to {fmt(w.dec.hi)}, Holm-corrected p {fmtP(w.dec.p_holm)} over 21 comparisons). </span>
+      ))}Every other neural model here, including the plain ConvLSTM, does <b>not</b>. Bars show the seed mean; the rule scores the seed ensemble.</>
+    : target === 'breeding'
+    ? <>The breeding target is <b>descriptive only</b>: no decision rule is applied to it. Persistence scores {fmt(pers.value)}; the best neural row, <b>{best.name}</b>, reaches {fmt(best.value)}{best.n > 1 ? ` ± ${fmt(best.sd)}` : ''}.</>
+    : best.value > pers.value
     ? <>The best neural row, <b>{best.name}{best.group === 'nn-sight' ? ' (sightings + month)' : ' (environment only)'}</b>, scores {fmt(best.value)} against persistence {fmt(pers.value)}, but this is {best.n > 1 ? `a ${best.n}-seed spread` : 'a single run'} whose interval overlaps persistence. <b>Not a claimable win.</b></>
     : <>Persistence ({fmt(pers.value)}) is ahead of every neural model here; the best, <b>{best.name}</b>{best.group === 'nn-sight' ? ' (sightings + month)' : ' (environment only)'}, reaches {fmt(best.value)}{best.n > 1 ? ` ± ${fmt(best.sd)}` : ''}.</>
 
@@ -157,11 +168,13 @@ export default function Models({ results }) {
           <span><i className="sw" style={{ background: '#14202b' }} /> persistence rule</span>
           <span><svg width="26" height="12"><line x1="2" x2="24" y1="6" y2="6" stroke="#14202b" strokeWidth="1.4" /><line x1="2" x2="2" y1="1" y2="11" stroke="#14202b" strokeWidth="1.4" /><line x1="24" x2="24" y1="1" y2="11" stroke="#14202b" strokeWidth="1.4" /></svg> bootstrap interval (single runs)</span>
           <span><svg width="14" height="14"><circle cx="7" cy="7" r="4.6" fill="#ffffff" stroke="#14202b" strokeWidth="1.5" /></svg> one seed (bar = mean)</span>
+          {target === 'any' && <span><b style={{ color: '#1d7a46' }}>✔</b> passes the pre-registered rule at this horizon</span>}
         </div>
         <div className="chart-note" style={{ minHeight: 24 }}>
           <b style={{ color: 'var(--ink)' }}>{detail.name}</b> ({detail.code}): PR-AUC {fmt(detail.value)}
           {detail.lo != null && <> · interval {fmt(detail.lo, 2)}–{fmt(detail.hi, 2)}</>}
           {detail.n > 1 && <> · {detail.n} seeds, sd {fmt(detail.sd)}</>}
+          {detail.dec && <> · ensemble {fmt(detail.dec.ens)}, Holm p {fmtP(detail.dec.p_holm)}</>}
           {' '}· lift {fmt(detail.lift, 2)}× · recall in top 10% area {fmt(detail.recall, 2)} · Brier {fmt(detail.brier, 3)}
         </div>
       </div>
@@ -178,10 +191,10 @@ export default function Models({ results }) {
           <div className="card">
             <h3>It depends on the season</h3>
             <div className="sub" style={{ marginBottom: 8 }}>PR-AUC by half-year, any life stage, {h}-day horizon</div>
-            {target === 'any' ? <PeriodChart results={results} h={h} /> : <p className="prose">The half-year breakdown is shown for the any-life-stage target.</p>}
+            {target === 'any' ? <PeriodChart results={results} h={h} code={code} /> : <p className="prose">The half-year breakdown is shown for the any-life-stage target.</p>}
             <div className="legend">
               <span><i className="sw" style={{ background: '#14202b' }} /> persistence</span>
-              <span><i className="sw" style={{ background: '#1f5fbf' }} /> ConvLSTM (thick = mean of seeds)</span>
+              <span><i className="sw" style={{ background: '#1f5fbf' }} /> {code}, the model in this app (thick = mean of seeds)</span>
               <span><i className="sw" style={{ background: '#e3e7ec' }} /> share of positive cells</span>
             </div>
           </div>
@@ -189,7 +202,7 @@ export default function Models({ results }) {
             <div className="eyebrow">What the chart says</div>
             <ul className="check" style={{ marginTop: 8 }}>
               <li><span style={{ width: 18 }} /><span><b>Prevalence changes the game.</b> When most known cells are positive (2019 H2), almost any ranking scores high; when almost none are (2020 H2), every model scores near zero.</span></li>
-              <li><span style={{ width: 18 }} /><span><b>Seeds disagree.</b> The thin orange lines are separate random initialisations of the same network. Their spread is comparable to the gap to persistence.</span></li>
+              <li><span style={{ width: 18 }} /><span><b>Seeds disagree.</b> The thin blue lines are separate random initialisations of the same network. Averaging them (the ensemble) is steadier than any one seed.</span></li>
               <li><span style={{ width: 18 }} /><span><b>Few forecasts per bar.</b> Each half-year holds only about ten origins, so single points are indicative, not conclusive.</span></li>
             </ul>
           </div>

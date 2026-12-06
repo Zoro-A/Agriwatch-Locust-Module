@@ -72,7 +72,7 @@ export default function WhatIf({ meta, sel, setSel }) {
   const applyPreset = (p) => { setShifts({ ...ZERO, ...p.shifts }); setNSteps(p.n); setScope('all') }
   function seedAtPeak() {
     if (!fc.data) return
-    const { r, c } = rankCells(fc.data.convlstm[hz])[0]
+    const { r, c } = rankCells(fc.data.model[hz])[0]
     setSights([]); setSel({ cell: { r, c } }); addSighting(r, c)
   }
 

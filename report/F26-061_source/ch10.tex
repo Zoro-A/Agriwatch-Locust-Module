@@ -1,0 +1,109 @@
+%=====================================================================
+\chapter{Conclusion and Future Work}\label{ch:conclusion}
+What FYP-I delivered is brought together in this chapter. The conclusions are limited to those the evidence can actually carry, and the work proposed for FYP-II is then set out.
+
+\section{Summary of FYP-I}
+The question behind AgriWatch was a practical one: using only satellite and climate data that are freely available, can abnormal behaviour be picked up early, for desert locusts across a region and for wheat within individual fields? Work in FYP-I began by framing that question as four research questions. The team then reviewed the literature, covering 35 studies and datasets and four related applications, wrote down the requirements and the design for both modules, and checked every data source for itself. The Locust Risk Module was taken further, from design through to results. Attempts to reach the multi-year FAO observation records by the obvious route failed, so the records were obtained instead through the open catalogue. Auditing what arrived exposed several traps in the quality of the data. From those records a gridded dataset was assembled for the Cholistan--Tharparkar box. It holds an anomaly cube with five environmental channels and a mask covering 2001--2020, together with labels at three horizons that take three values: positive, survey-confirmed negative, and unknown. Baselines were arranged as a ladder, and a per-cell LSTM and a ConvLSTM were built alongside them. The automated test suite described in Chapter~\ref{ch:impl} was used to check the implementations, rolling-origin forecasts over the 2019--2020 upsurge provided the evaluation, and a web prototype places the forecasts of R$^*$ next to the persistence rule and what was in fact recorded. A pre-registered follow-up then added three models, more seeds and settings tuned on 2015--2016.
+
+Specification came first for the Crop Abnormality Screening Module: the methodology, the evidence tiers and the protocol for evaluation were all defined in full. Implementation followed, and the pipeline has since been run on real data. Its cohort comprises 19,919 wheat fields taken from the public ADB survey (Rabi 2022--23), with the exclusions documented in a log. Behind the results sit 462,282 cloud-masked Sentinel-2 composites and 165 peer-normalised features. Scoring is done by an Isolation Forest, with two baselines for comparison, and the experiments run without labels, E6 to E8, included a controlled test in which anomalies were injected. Labels of either kind, verified Normal or verified Abnormal, do not yet exist. Threshold calibration therefore remains undone, as does the supervised comparison (E9), and anything reported for real fields sits at evidence tier 1. The crop code is covered by 12 automated tests, and all of them pass (TC56 to TC67).
+
+\section{Conclusions}
+The evidence of FYP-I supports the following conclusions.
+\begin{enumerate}[label=C\arabic*.]
+  \item Open data alone are enough to build a locust dataset for the Cholistan--Tharparkar box, which also covers part of Rajasthan. Both locust records and absences confirmed by survey, for each year from 2007 to 2026, are available from FAO's open catalogue. There is accordingly no need to invent negative examples, and cells whose status is unknown can simply be left out of training and scoring.
+  \item Where the target is locust presence at any life stage during the 2019--2020 invasion, a random ranking is not clearly improved on by models given only anomalies in vegetation and weather. A rule that uses recent sightings, and has no parameters, does improve on it. Networks that must learn the value of the sightings themselves, the per-cell LSTM, the ConvLSTM, the ConvGRU and the U-Net, do not beat that rule, with default or tuned settings. Judged against the criterion for the ConvLSTM that had been fixed beforehand, success has not been achieved (RQ1).
+  \item A ConvLSTM that starts from the persistence map and learns a correction to it, with settings tuned on 2015--2016 (R$^*$), beats persistence at all three horizons under the pre-registered rule (seed-ensemble PR-AUC 0.604, 0.576 and 0.551 against 0.526, 0.470 and 0.430; Holm-corrected $p<0.001$ over 21 comparisons). Its advantage comes mainly from the first half of 2019, it was tested on one outbreak period, and R was chosen for tuning after its 2019--2020 result, so this is evidence for one upsurge, not for quiet years, the breeding stage or operational use.
+  \item On data of this kind, the outcome of one neural run cannot be trusted on its own. Run the same ConvLSTM configuration with three seeds and the PR-AUC values spread by about 0.1. That spread is as large as the difference separating the model from the persistence rule. Judging models by the mean over seeds and by the seed ensemble is necessary, not optional.
+  \item Tuning on a development period can mislead. The settings chosen on 2015--2016 improved R but not the ConvLSTM or the ConvGRU on 2019--2020, because each tuning factor moved the development score by no more than the difference between two seeds.
+  \item The picture changes when the target is narrowed to the breeding stage, which is reported descriptively. There the persistence-residual ConvLSTM leads, neural models using environment only score better than chance, and the per-cell LSTM, in a run with a single seed, scores higher than persistence at 42 and 56 days. Until these runs are repeated, both should be read as leads to pursue rather than findings.
+  \item How the evaluation is designed counts for as much as which model is chosen. Had the persistence baseline, the several seeds, the rolling-origin forecasts, the masked labels and a decision rule written before the runs not been used together, some results would have been mistaken for successes, and the one success that remained would not have been a defined test.
+\end{enumerate}
+\begin{enumerate}[label=C\arabic*.,resume]
+  \item At tier 1, fields can be ranked from free data by a peer-normalised Isolation Forest, and the ranking of 19,919 wheat fields holds up when the seed is changed (Spearman 0.982) and when the number of trees is varied (RQ3, ranking feasibility only).
+  \item Also at tier 1, the ranking does not wait until the season ends before taking shape. Its Spearman correlation with the full-season ranking is 0.55 on 1 January and has risen to 0.87 by 1 April. Association with sowing date is weak (Spearman 0.23), though alerting is more frequent for fields sown more than 20 days later or earlier than the fields they are compared with.
+  \item In a controlled test with known truth, where anomalies are injected into real series, peer normalisation performs clearly better than a rule based on NDVI alone; the mean PR-AUC values are 0.080 and 0.086 against 0.026. The Isolation Forest, however, does no better than peer-median deviation, which is the simpler method. Stability and interpretability are therefore what argue for the Isolation Forest, not any gain that was measured.
+  \item Nothing is claimed at tier 2 or 3. In the absence of a verified label, accuracy on fields that are genuinely stressed cannot be given, and neither can a binary threshold. The top 10\% of scores should be understood as a budget for inspection, not as a diagnosis.
+\end{enumerate}
+
+\section{Achieved and Pending Goals}
+Table~\ref{tab:goals_status} sets out, against the objectives of Chapter~\ref{ch:vision}, what was achieved in FYP-I and what is still left for FYP-II.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{Objectives: achieved in FYP-I and remaining for FYP-II}\label{tab:goals_status}
+\begin{tabular}{|L{0.9cm}|L{6.4cm}|L{6.7cm}|}
+\hline ID & Achieved in FYP-I & Remaining for FYP-II\\ \hline
+O1 & Locust dataset built and tested & Documentation and public release\\ \hline
+O2 & Baseline ladder, per-cell LSTM, ConvLSTM and the pre-registered ConvGRU, U-Net and persistence-residual ConvLSTM implemented; R$^*$ beats persistence under the pre-registered rule & Test R$^*$ on other periods and on the breeding stage\\ \hline
+O3 & Rolling-origin evaluation run with N1 negatives, three or five seeds per neural model and the pre-registered decision rule & N2 and N3 negatives; lead time and calibration; more seeds for the environment-only per-cell LSTM\\ \hline
+O4 & Wheat cohort built (19{,}919 fields, exclusion log) and Sentinel-2 series extracted & Correct the peer-group fallback; repeat for another season if public data exist\\ \hline
+O5 & Features, peer groups and Isolation Forest implemented and evaluated without labels (E6 to E8) & Rerun after the peer-group correction; evaluation on verified labels\\ \hline
+O6 & Calibration protocol defined; inspection tool implemented; label requests drafted & Obtain verified labels; calibration or Precision@k; E9\\ \hline
+O7 & Locust web prototype implemented with R$^*$ & Integrated dashboard; lead-time comparison\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\subsection{Challenges and Work Left Out}
+FYP-I met four main challenges, which Section~\ref{sec:challenges} discusses in detail. Data access took more effort than planned: the useful FAO records came from an open catalogue that was found only by inspecting what each download contained, and several data-quality traps in the files had to be audited before any model was designed. Labels were the main bottleneck, because locust labels are presence-only and scarce outside the 2019--2020 upsurge, and verified crop-health labels are not public. Compute was limited to a two-core CPU, so neural runs were made resumable, and the follow-up was moved to free cloud GPUs. For these reasons some work was left out of FYP-I: the N2 and N3 negative-example ablations, more seeds for the environment-only runs, tests of R$^*$ beyond the 2019--2020 upsurge, the integrated dashboard and any evaluation of the crop module on verified labels. All of these are planned for FYP-II (Section~\ref{sec:fyp2plan}).
+
+\section{Plan for FYP-II}\label{sec:fyp2plan}\label{sec:fyp2}
+FYP-II is planned as 16 weeks (Figure~\ref{fig:gantt}), and the work divides into three strands. Experiments that FYP-I left unrun are completed for the locust module, the advantage of R$^*$ is tested beyond the 2019--2020 upsurge, and the breeding-stage leads are put to the test. For the crop module, the task is to implement and evaluate. The strands come together in shared work: a single dashboard holding both modules, and a comparison of how early the signal from each module appears.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[max width=\linewidth]{Figures/gantt_fyp2.pdf}
+\caption[FYP-II schedule (weeks)]{FYP-II schedule (weeks): teal = locust module, orange = crop module, grey = shared}\label{fig:gantt}
+\end{figure}
+
+\subsection{Locust Module}
+The locust work in FYP-II completes the experiments that FYP-I did not run.
+\begin{enumerate}[label=L\arabic*.]
+  \item For the negative-example ablation (RQ2, experiment E3), the main models are to be rerun twice, once with pseudo-absences stratified by environment (N2) and once with pseudo-absences drawn at random within the region (N3). Model, protocol and evaluation, the last of these still on survey-confirmed labels, stay fixed throughout, and the change in PR-AUC and in calibration is what gets reported.
+  \item For the robustness of R$^*$, R$^*$ and persistence are to be scored on periods outside 2019--2020 where labels allow, with a report of how often and by how much R$^*$ changes the persistence map and of whether its advantage depends on the first half of 2019. Every new test is written down before it is run, as in Section~\ref{sec:locust_prereg}.
+  \item More seeds are to be used. The environment-only per-cell LSTM is to be run with at least five seeds, to test whether its advantage over persistence on the breeding-stage target holds, and R$^*$ is to be evaluated on the breeding-stage target with its tuned settings, reported descriptively.
+  \item Among the remaining metrics and ablations, the event lead time and the calibration curves of Section~\ref{sec:locust_eval} are to be computed, and the environmental channels are to be removed one at a time (experiment E5).
+  \item For release, documentation for the dataset, covering its inputs, labels, masks and splits together with the code that builds them, is to be written so that publication becomes possible.
+\end{enumerate}
+
+\subsection{Crop Module}
+Implementation of the crop module is already done. Attention in FYP-II therefore turns to the gap that remains, namely verified labels, and to everything that depends on having them.
+\begin{enumerate}[label=K\arabic*.]
+  \item In weeks 1--3, the way fallback peer groups are formed is to be corrected so that no group contains fewer than 15 fields. Where that cannot be achieved, the group is to be documented as such. Experiments E6 to E8 are then rerun, to establish whether the correction changes any result.
+  \item In weeks 1--8, two routes to verified labels are to be pursued at once. The request for the wheat yellow-rust surveillance data goes out at the start. In parallel, a sample of fields spanning high, medium and low scores is to be prepared for blind expert inspection, with the inspection tool used to record the outcome. Coordinates of the farms remain private. Neither route is within our control, and if neither produces labels the module stays at tier 1, with the report stating that plainly.
+  \item In weeks 6--12, threshold calibration on labelled fields that are disjoint by district, followed by the supervised comparison, is planned if at least 200 verified fields are obtained. If they are not, the inspected sample alone is to be used to report Precision@k, with its intervals, and neither accuracy nor recall is to be reported.
+\end{enumerate}
+
+\subsection{Shared Work}
+The shared work brings the two modules together and completes the project.
+\begin{enumerate}[label=S\arabic*.]
+  \item The dashboard described in Chapter~\ref{ch:srs} is to bring the two modules together, and each layer on screen is to carry its evidence tier and its limitations with it.
+  \item Where the data allow the comparison to be made, the two modules are to be set against each other on timing: for the same region and season, how early does each one's signal appear?
+  \item The final report is to be written, the Turnitin plagiarism and AI reports obtained, and the demonstration prepared.
+\end{enumerate}
+
+Table~\ref{tab:milestones} lists the milestones by which progress on these strands will be checked.
+
+\begingroup\setstretch{1.0}\normalsize
+\begin{table}[htbp]
+\centering
+\caption{FYP-II milestones}\label{tab:milestones}
+\begin{tabular}{|L{1.0cm}|L{1.2cm}|L{11.6cm}|}
+\hline ID & Week & Milestone\\ \hline
+M1 & 4 & Negative-example ablations complete; crop peer groups corrected and E6 to E8 rerun\\ \hline
+M2 & 6 & Breeding-stage seeds of the locust models complete\\ \hline
+M3 & 8 & Crop labels obtained or inspection sample recorded\\ \hline
+M4 & 9 & Robustness tests of R$^*$ complete\\ \hline
+M5 & 12 & Locust dataset documented; crop calibration or Precision@k complete, if labels exist\\ \hline
+M6 & 14 & Dashboard integrated with both modules; lead-time comparison done\\ \hline
+M7 & 16 & Final report and demonstration\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+
+\section{Recommendations for Future Work}
+Work beyond FYP-II could be taken up if time and data allow. A geospatial foundation model could be fine-tuned for the locust task and used as a comparison~\cite{yusuf2024}. Extending the locust grid into neighbouring countries within the recession area would give more training years that contain positives. For the crop module, a contrastive model could be evaluated~\cite{ahmad2025}, and Sentinel-1 radar could be added to the crop features~\cite{mouret2021}. Finally, verified field-health labels could be collected with agronomist partners, which would let the crop module move beyond anomaly ranking and towards calibrated screening.
+
+\section{Conclusion}
+This chapter has brought together what FYP-I delivered for AgriWatch. The scope set in Chapter~\ref{ch:vision} was kept: both modules use only free satellite and climate data, and no field equipment was needed. Every one of the seven objectives in Table~\ref{tab:goals_status} has an FYP-I part that was achieved, while the parts that depend on further experiments, verified labels or integration remain for FYP-II. The plain ConvLSTM did not meet its pre-set success criterion against the persistence rule, only the pre-registered persistence-residual model beat that rule, and the crop module is supported only at evidence tier 1; all three outcomes are reported as they are. The plan for FYP-II addresses these gaps directly, and the recommendations above point to the work that could follow it.

@@ -1,0 +1,22 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{sdgA}{HTML}{DDA63A}\definecolor{sdgB}{HTML}{3F7E44}\definecolor{sdgC}{HTML}{E5243B}
+\begin{document}
+\begin{tikzpicture}[
+  tile/.style={rounded corners=3pt, minimum width=4.4cm, minimum height=1.5cm, text=white, align=center, font=\normalsize},
+  note/.style={draw=black!45, rounded corners=3pt, text width=4.1cm, align=left, font=\footnotesize, inner sep=5pt, minimum height=2.3cm},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!70}]
+\node[draw=black!60, rounded corners=3pt, fill=gray!10, text width=12.6cm, align=center, inner sep=6pt] (aw) at (4.8,2.6)
+  {AgriWatch: earlier warning of locust breeding and abnormal wheat development from free satellite and climate data};
+\node[tile, fill=sdgA] (t2) at (0,0.6) {SDG 2\\ Zero Hunger};
+\node[tile, fill=sdgB] (t13) at (4.8,0.6) {SDG 13\\ Climate Action};
+\node[tile, fill=sdgC] (t1) at (9.6,0.6) {SDG 1\\ No Poverty};
+\node[note, below=3mm of t2] {Target 2.4: resilient agricultural practices. Earlier, targeted locust survey and wheat-field inspection protect staple crops.};
+\node[note, below=3mm of t13] {Target 13.1: adaptive capacity to climate-related hazards. Rainfall, soil-moisture and temperature anomalies are read from open data.};
+\node[note, below=3mm of t1] {Target 1.5: resilience of the poor to shocks. Earlier warning can reduce crop losses borne by smallholder households.};
+\draw[arr] (aw.south -| t2) -- (t2.north); \draw[arr] (aw.south -| t13) -- (t13.north); \draw[arr] (aw.south -| t1) -- (t1.north);
+\end{tikzpicture}
+\end{document}

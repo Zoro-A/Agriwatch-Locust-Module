@@ -1,0 +1,34 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}
+\draw[rounded corners=3pt,thick,fill=white] (0,0) rectangle (13.6,7.2);
+\draw[fill=gray!25] (0,6.5) rectangle (13.6,7.2); \node[font=\footnotesize,anchor=west] at (0.3,6.85) {AgriWatch dashboard --- S2 Wheat field alerts (wireframe)};
+\draw[fill=white] (0.3,0.3) rectangle (3.2,6.2); \node[font=\footnotesize,align=left,anchor=north west] at (0.4,6.1) {Filters\\ District\\ Season\\ Crop stage\\ Polygon / point\\ Public mode $\square$};
+\draw[fill=white] (3.5,0.3) rectangle (8.3,6.2); \node[font=\footnotesize,anchor=north west] at (3.6,6.1) {Ranked fields};
+\foreach \i/\t in {1/{1  F-0412  District A  heading  0.81},2/{2  F-0377  District A  heading  0.77},3/{3  F-0120  District B  tillering  0.74},4/{4  F-0951  District A  heading  0.69},5/{5  F-0603  District C  filling  0.66}}{
+ \draw (3.6,5.7-0.62*\i+0.62) rectangle (8.2,5.7-0.62*\i+0.05); \node[font=\scriptsize,anchor=west] at (3.7,5.7-0.62*\i+0.33) {\t};}
+\node[font=\scriptsize,align=left,anchor=north west] at (3.6,2.0) {Columns: rank, anonymised field id,\\ district, stage, anomaly score,\\ top contributing feature};
+\draw[fill=white] (8.6,2.2) rectangle (13.3,6.2); \node[font=\footnotesize,anchor=north west] at (8.7,6.1) {Field detail};
+\fill[teal!20] (8.9,4.0) -- (9.9,4.8) -- (11.0,5.5) -- (12.1,5.0) -- (13.0,4.3) -- (13.0,3.7) -- (12.1,4.0) -- (11.0,4.4) -- (9.9,3.7) -- (8.9,3.3) -- cycle;
+\draw[very thick,orange!80!black] (8.9,3.4) -- (9.9,4.0) -- (11.0,4.8) -- (12.1,3.9) -- (13.0,3.3);
+\node[font=\scriptsize,align=left,anchor=north west] at (8.7,3.1) {Orange: this field (NDRE);\\ shaded: peer median band};
+\draw[fill=white] (8.6,0.3) rectangle (13.3,2.0); \node[font=\footnotesize,align=left,anchor=north west] at (8.7,1.9) {Evidence level\\ Alert = inspection priority,\\ not a diagnosis. Record result $\square$};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,20 @@
+\begingroup\setstretch{1.0}\small
+\begin{table}[!ht]
+\centering
+\caption{Any-stage target, 28-day horizon: PR-AUC by half-year of the rolling-origin period}\label{tab:res_period}
+\begin{tabular}{|L{6.0cm}|C{1.8cm}|C{1.8cm}|C{1.8cm}|C{1.8cm}|}
+\hline Model & 2019 H1 & 2019 H2 & 2020 H1 & 2020 H2\\ \hline
+Origins & 12 & 11 & 12 & 9\\ \hline
+Prevalence & 0.334 & 0.869 & 0.411 & 0.033\\ \hline
+B0 climatological prior & 0.506 & 0.911 & 0.402 & 0.038\\ \hline
+B1 logistic regression & 0.607 & 0.908 & 0.500 & 0.079\\ \hline
+B2b LightGBM + neighbours & 0.561 & 0.885 & 0.419 & 0.063\\ \hline
+B3 per-cell LSTM (env) & 0.224 & 0.859 & 0.390 & 0.036\\ \hline
+M ConvLSTM (env) & 0.297 & 0.800 & 0.384 & 0.024\\ \hline
+P persistence (sightings only) & 0.525 & 0.918 & 0.436 & 0.089\\ \hline
+S2b LightGBM + sightings & 0.747 & 0.917 & 0.420 & 0.120\\ \hline
+M ConvLSTM (sightings, month) (mean of 3 seeds) & 0.534 & 0.931 & 0.408 & 0.039\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+

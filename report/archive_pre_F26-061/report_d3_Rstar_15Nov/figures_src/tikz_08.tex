@@ -1,0 +1,33 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}
+\node[src, text width=2.6cm] (x) at (0,0) {Input sequence $X$\\ $12{\times}6{\times}28{\times}24$};
+\node[loc, text width=2.4cm] (l1) at (3.4,0) {ConvLSTM 1\\ 32 channels\\ $3{\times}3$};
+\node[loc, text width=2.4cm] (l2) at (6.4,0) {ConvLSTM 2\\ 64 channels\\ $3{\times}3$};
+\node[loc, text width=2.0cm] (h) at (9.2,0) {Final state\\ $\mathcal{H}_T$\\ $64{\times}28{\times}24$};
+\node[loc, text width=2.4cm] (p1) at (12.4,1.3) {Head $h{=}28$\\ $1{\times}1$ conv + sigmoid};
+\node[loc, text width=2.4cm] (p2) at (12.4,0) {Head $h{=}42$\\ $1{\times}1$ conv + sigmoid};
+\node[loc, text width=2.4cm] (p3) at (12.4,-1.3) {Head $h{=}56$\\ $1{\times}1$ conv + sigmoid};
+\node[shd, text width=5.2cm] (loss) at (9.2,-3.0) {Masked binary cross-entropy against $Y_h$ and $M_h$ (unknown cells ignored)};
+\draw[arr] (x)--(l1); \draw[arr] (l1)--(l2); \draw[arr] (l2)--(h);
+\draw[arr] (h.east)--(p1.west); \draw[arr] (h.east)--(p2.west); \draw[arr] (h.east)--(p3.west);
+\draw[arr] (p3.south) |- (loss.east);
+\end{tikzpicture}
+\end{document}

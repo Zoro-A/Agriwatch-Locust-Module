@@ -1,0 +1,23 @@
+\begingroup\setstretch{1.0}\small
+\begin{table}[!ht]
+\centering
+\caption{Breeding-stage target (secondary): rolling-origin PR-AUC with 95\% block-bootstrap interval; $^{\dagger}$ marks an interval that lies wholly above prevalence. All runs single seed}\label{tab:res_breeding}
+\begin{tabular}{|L{5.0cm}|C{3.0cm}|C{3.0cm}|C{3.0cm}|}
+\hline Model & 28 days & 42 days & 56 days\\ \hline
+Prevalence (random ranking) & 0.174 & 0.173 & 0.172\\ \hline
+\multicolumn{4}{|l|}{Environment only}\\ \hline
+B0 climatological prior & 0.134 (0.08--0.23) & 0.133 (0.08--0.22) & 0.134 (0.08--0.22)\\ \hline
+B1 logistic regression & 0.147 (0.09--0.24) & 0.142 (0.09--0.24) & 0.139 (0.08--0.23)\\ \hline
+B2 random forest & 0.123 (0.08--0.19) & 0.124 (0.08--0.19) & 0.121 (0.07--0.18)\\ \hline
+B2b LightGBM + neighbours & 0.118 (0.07--0.18) & 0.111 (0.07--0.17) & 0.111 (0.07--0.17)\\ \hline
+B3 per-cell LSTM (env) & 0.195 (0.12--0.29) & 0.343 (0.20--0.50)$^{\dagger}$ & 0.353 (0.21--0.51)$^{\dagger}$\\ \hline
+M ConvLSTM (env) & 0.254 (0.17--0.36) & 0.255 (0.17--0.36) & 0.244 (0.16--0.34)\\ \hline
+\multicolumn{4}{|l|}{With recent sightings}\\ \hline
+P persistence (sightings only) & 0.368 (0.20--0.55)$^{\dagger}$ & 0.290 (0.15--0.47) & 0.240 (0.12--0.40)\\ \hline
+S2 random forest + sightings & 0.169 (0.10--0.29) & 0.148 (0.09--0.26) & 0.134 (0.08--0.22)\\ \hline
+S2b LightGBM + sightings & 0.178 (0.10--0.29) & 0.129 (0.08--0.20) & 0.122 (0.07--0.19)\\ \hline
+B3 per-cell LSTM (sightings, month) & 0.253 (0.14--0.38) & 0.240 (0.14--0.36) & 0.230 (0.13--0.35)\\ \hline
+\end{tabular}
+\end{table}
+\endgroup
+

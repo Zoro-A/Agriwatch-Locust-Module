@@ -1,0 +1,16 @@
+model,horizon,period,origins,prevalence,pr_auc
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},28,2014H2,1,0.0,
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},28,2015H1,12,0.08659217877094973,0.40829859367135235
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},28,2015H2,11,0.6821515892420538,0.5814902276690861
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},28,2016H1,12,0.11047180667433831,0.06980329722544731
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},28,2016H2,9,0.04020100502512563,0.1733363395278407
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},42,2014H2,2,0.0,
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},42,2015H1,12,0.19712793733681463,0.5231963689814957
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},42,2015H2,11,0.6688829787234043,0.5269124563976091
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},42,2016H1,12,0.060085836909871244,0.03611338633758872
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},42,2016H2,8,0.03918722786647315,0.14127754833898273
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},56,2014H2,3,0.0,
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},56,2015H1,12,0.2767527675276753,0.6472425234848874
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},56,2015H2,11,0.646814404432133,0.5011239319908607
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},56,2016H1,12,0.020428015564202335,0.020749535213245365
+R persistence-residual ConvLSTM [sight_month_pers] {w3-long-lo-bce},56,2016H2,7,0.0285204991087344,0.08976153922103074

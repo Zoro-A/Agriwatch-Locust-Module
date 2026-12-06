@@ -5,11 +5,12 @@ import { dayNum, fmt, niceDate } from '../util.js'
 export default function Backtest({ meta, sel, setSel, go }) {
   const { data, err } = useBacktest()
   const hz = sel.hz
+  const M = meta.model.code
   const H = data?.horizons?.[hz]
   const [hover, setHover] = useState(null)
 
-  const scored = useMemo(() => (H ? H.origins.filter((o) => o.pr_convlstm != null) : []), [H])
-  const wins = scored.filter((o) => o.pr_convlstm > o.pr_persistence).length
+  const scored = useMemo(() => (H ? H.origins.filter((o) => o.pr_model != null) : []), [H])
+  const wins = scored.filter((o) => o.pr_model > o.pr_persistence).length
   const open = (o) => { setSel({ origin: o.origin, mode: 'replay', hz }); go('forecast') }
 
   return (
@@ -19,7 +20,7 @@ export default function Backtest({ meta, sel, setSel, go }) {
         <div className="seg" role="group" aria-label="Horizon">
           {meta.horizons.map((h, j) => <button key={h} aria-pressed={hz === j} onClick={() => setSel({ hz: j })}>{h} days ahead</button>)}
         </div>
-        <span className="pill">Stored forecasts of the exported model (seed {meta.model.seed})</span>
+        <span className="pill">Stored forecasts of {M}, averaged over seeds {meta.model.seeds.join(', ')}</span>
       </div>
 
       {err ? <div className="callout" style={{ marginTop: 20 }}><p><b>Could not load the backtest.</b> {err}</p></div> : !H ? (
@@ -27,10 +28,10 @@ export default function Backtest({ meta, sel, setSel, go }) {
       ) : (
         <>
           <div className="metrics" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-            <div className="metric"><div className="eyebrow">ConvLSTM, pooled PR-AUC</div><div className="v" style={{ color: 'var(--accent-ink)' }}>{fmt(H.pooled.convlstm)}</div><div className="l">all {H.origins.length} forecast dates together</div></div>
+            <div className="metric"><div className="eyebrow">{M}, pooled PR-AUC</div><div className="v" style={{ color: 'var(--accent-ink)' }}>{fmt(H.pooled.model)}</div><div className="l">all {H.origins.length} forecast dates together</div></div>
             <div className="metric"><div className="eyebrow">Persistence, pooled PR-AUC</div><div className="v">{fmt(H.pooled.persistence)}</div><div className="l">the rule to beat</div></div>
             <div className="metric"><div className="eyebrow">Chance level</div><div className="v">{fmt(H.prevalence)}</div><div className="l">share of known cells with locust</div></div>
-            <div className="metric"><div className="eyebrow">Dates ConvLSTM wins</div><div className="v">{wins}<small style={{ fontSize: 20, color: 'var(--ink-3)' }}> / {scored.length}</small></div><div className="l">of the dates with both locust and non-locust cells</div></div>
+            <div className="metric"><div className="eyebrow">Dates {M} wins</div><div className="v">{wins}<small style={{ fontSize: 20, color: 'var(--ink-3)' }}> / {scored.length}</small></div><div className="l">of the dates with both locust and non-locust cells</div></div>
           </div>
 
           <div className="two-col">
@@ -38,17 +39,17 @@ export default function Backtest({ meta, sel, setSel, go }) {
               <h3>Score by forecast date</h3>
               <p className="sub">PR-AUC of each date’s map. Grey columns show how many known cells had locust, which is what a random map would score.</p>
               <TimeChart origins={H.origins} hover={hover} setHover={setHover} onOpen={open} />
-              <div className="legend"><span><i className="sw" style={{ background: '#1f5fbf' }} /> ConvLSTM</span><span><i className="sw" style={{ background: '#14202b' }} /> persistence</span><span><i className="sw" style={{ background: '#e3e7ec' }} /> share of known cells with locust</span></div>
+              <div className="legend"><span><i className="sw" style={{ background: '#1f5fbf' }} /> {M}</span><span><i className="sw" style={{ background: '#14202b' }} /> persistence</span><span><i className="sw" style={{ background: '#e3e7ec' }} /> share of known cells with locust</span></div>
               <div className="chart-note" style={{ minHeight: 22 }}>
-                {hover != null ? (() => { const o = H.origins[hover]; return <><b style={{ color: 'var(--ink)' }}>{niceDate(o.origin)}</b> · {o.known} known cells, {o.pos} with locust · ConvLSTM {fmt(o.pr_convlstm, 2)} · persistence {fmt(o.pr_persistence, 2)}</> })() : 'Hover a date for its numbers.'}
+                {hover != null ? (() => { const o = H.origins[hover]; return <><b style={{ color: 'var(--ink)' }}>{niceDate(o.origin)}</b> · {o.known} known cells, {o.pos} with locust · {M} {fmt(o.pr_model, 2)} · persistence {fmt(o.pr_persistence, 2)}</> })() : 'Hover a date for its numbers.'}
               </div>
             </section>
 
             <section className="panel" style={{ marginTop: 0 }}>
               <h3>Survey less, find more?</h3>
               <p className="sub">Share of recorded locust cells captured when only the highest-risk part of the map is surveyed, pooled over all dates.</p>
-              <GainChart curve={H.curve} />
-              <div className="legend"><span><i className="sw" style={{ background: '#1f5fbf' }} /> ConvLSTM</span><span><i className="sw" style={{ background: '#14202b' }} /> persistence</span><span><i className="sw" style={{ background: '#aab4c0' }} /> random</span></div>
+              <GainChart curve={H.curve} label={M} />
+              <div className="legend"><span><i className="sw" style={{ background: '#1f5fbf' }} /> {M}</span><span><i className="sw" style={{ background: '#14202b' }} /> persistence</span><span><i className="sw" style={{ background: '#aab4c0' }} /> random</span></div>
             </section>
           </div>
 
@@ -56,14 +57,14 @@ export default function Backtest({ meta, sel, setSel, go }) {
             <h3>All forecast dates</h3>
             <div className="scroll-tbl">
               <table className="t compact">
-                <thead><tr><th>Forecast made</th><th>Known</th><th>Locust</th><th>ConvLSTM</th><th>Persistence</th><th>Difference</th><th /></tr></thead>
+                <thead><tr><th>Forecast made</th><th>Known</th><th>Locust</th><th>{M}</th><th>Persistence</th><th>Difference</th><th /></tr></thead>
                 <tbody>
                   {H.origins.map((o, i) => {
-                    const d = o.pr_convlstm != null ? o.pr_convlstm - o.pr_persistence : null
+                    const d = o.pr_model != null ? o.pr_model - o.pr_persistence : null
                     return (
                       <tr key={o.origin} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className={hover === i ? 'hl' : ''}>
                         <td>{niceDate(o.origin)}</td><td>{o.known}</td><td>{o.pos}</td>
-                        <td>{fmt(o.pr_convlstm, 2)}</td><td>{fmt(o.pr_persistence, 2)}</td>
+                        <td>{fmt(o.pr_model, 2)}</td><td>{fmt(o.pr_persistence, 2)}</td>
                         <td style={{ color: d == null ? 'var(--ink-3)' : d >= 0 ? 'var(--good)' : 'var(--accent-ink)' }}>{d == null ? '–' : `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}`}</td>
                         <td><button className="btn ghost sm" onClick={() => open(o)}>Open</button></td>
                       </tr>
@@ -96,19 +97,19 @@ function TimeChart({ origins, hover, setHover, onOpen }) {
       {origins.map((o, i) => <rect key={`b${i}`} x={X(o.origin) - bw / 2} y={Y(o.known ? o.pos / o.known : 0)} width={bw} height={Y(0) - Y(o.known ? o.pos / o.known : 0)} fill="#e3e7ec" opacity={hover === i ? 1 : 0.85} />)}
       {months.map((o) => <text key={o.origin} x={X(o.origin)} y={Ht - 12} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{o.origin.slice(0, 7)}</text>)}
       <path d={path('pr_persistence')} fill="none" stroke="#14202b" strokeWidth="2" />
-      <path d={path('pr_convlstm')} fill="none" stroke="#1f5fbf" strokeWidth="2" />
+      <path d={path('pr_model')} fill="none" stroke="#1f5fbf" strokeWidth="2" />
       {origins.map((o, i) => (
         <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => onOpen(o)} style={{ cursor: 'pointer' }}>
           <rect x={X(o.origin) - bw / 2 - 1} y={T} width={bw + 2} height={Ht - T - B} fill="transparent" />
           {o.pr_persistence != null && <circle cx={X(o.origin)} cy={Y(o.pr_persistence)} r={hover === i ? 5 : 3} fill="#14202b" />}
-          {o.pr_convlstm != null && <circle cx={X(o.origin)} cy={Y(o.pr_convlstm)} r={hover === i ? 5.5 : 3.4} fill="#1f5fbf" />}
+          {o.pr_model != null && <circle cx={X(o.origin)} cy={Y(o.pr_model)} r={hover === i ? 5.5 : 3.4} fill="#1f5fbf" />}
         </g>
       ))}
     </svg>
   )
 }
 
-function GainChart({ curve }) {
+function GainChart({ curve, label }) {
   const W = 420, Ht = 300, L = 40, B = 34, T = 12, R = 14
   const [at, setAt] = useState(null)
   const X = (a) => L + (a / 100) * (W - L - R)
@@ -127,13 +128,13 @@ function GainChart({ curve }) {
         <text x={(L + W - R) / 2} y={Ht - 0} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">share of known cells surveyed</text>
         <line x1={X(0)} y1={Y(0)} x2={X(100)} y2={Y(1)} stroke="#aab4c0" strokeWidth="2" strokeDasharray="5 4" />
         <path d={pts(curve.persistence)} fill="none" stroke="#14202b" strokeWidth="2.2" />
-        <path d={pts(curve.convlstm)} fill="none" stroke="#1f5fbf" strokeWidth="2.2" />
+        <path d={pts(curve.model)} fill="none" stroke="#1f5fbf" strokeWidth="2.2" />
         <line x1={X(curve.area[i])} x2={X(curve.area[i])} y1={T} y2={Ht - B} stroke="#14202b" strokeWidth="1" strokeDasharray="3 3" />
-        <circle cx={X(curve.area[i])} cy={Y(curve.convlstm[i] ?? 0)} r="4.5" fill="#1f5fbf" />
+        <circle cx={X(curve.area[i])} cy={Y(curve.model[i] ?? 0)} r="4.5" fill="#1f5fbf" />
         <circle cx={X(curve.area[i])} cy={Y(curve.persistence[i] ?? 0)} r="4.5" fill="#14202b" />
       </svg>
       <div className="chart-note">
-        Survey the top <b style={{ color: 'var(--ink)' }}>{curve.area[i]}%</b>: ConvLSTM finds <b style={{ color: 'var(--accent-ink)' }}>{Math.round((curve.convlstm[i] ?? 0) * 100)}%</b>,
+        Survey the top <b style={{ color: 'var(--ink)' }}>{curve.area[i]}%</b>: {label} finds <b style={{ color: 'var(--accent-ink)' }}>{Math.round((curve.model[i] ?? 0) * 100)}%</b>,
         persistence <b style={{ color: 'var(--ink)' }}>{Math.round((curve.persistence[i] ?? 0) * 100)}%</b>, random {curve.area[i]}%.
       </div>
     </>

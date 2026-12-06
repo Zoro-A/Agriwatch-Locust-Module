@@ -1,0 +1,37 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}
+\node[shd, text width=13.6cm] (core) at (0,0) {Shared principle: compare each cell or field with what is expected for its season, and flag the departure};
+\node[src, text width=6.6cm] (s1) at (-3.7,-1.7) {Free sources: FAO observations, MODIS, ERA5-Land};
+\node[src, text width=6.6cm] (s2) at (3.7,-1.7) {Free sources: ADB wheat survey, Sentinel-2 L2A (local health labels only for calibration)};
+\node[loc, text width=6.6cm] (l1) at (-3.7,-3.4) {Locust Risk Module\\ gridded anomaly cube + masked labels};
+\node[crp, text width=6.6cm] (c1) at (3.7,-3.4) {Crop Abnormality Screening\\ field cohort + peer-normalised features};
+\node[loc, text width=6.6cm] (l2) at (-3.7,-5.1) {Baselines B0--B3 and ConvLSTM\\ (supervised, 3 horizons)};
+\node[crp, text width=6.6cm] (c2) at (3.7,-5.1) {Baselines and Isolation Forest\\ (unsupervised anomaly score)};
+\node[loc, text width=6.6cm] (l3) at (-3.7,-6.8) {Rolling-origin evaluation over 2019--2020 (PR-AUC, F1, recall at fixed alert area)};
+\node[crp, text width=6.6cm] (c3) at (3.7,-6.8) {Grouped evaluation by district (PR-AUC, Precision@$k$)};
+\node[shd, text width=13.6cm] (dash) at (0,-8.5) {Dashboard prototype: locust risk maps and ranked wheat-field alerts, with the evidence level stated};
+\draw[arr] (core.south -| s1) -- (s1.north); \draw[arr] (core.south -| s2) -- (s2.north);
+\draw[arr] (s1) -- (l1); \draw[arr] (s2) -- (c1);
+\draw[arr] (l1) -- (l2); \draw[arr] (c1) -- (c2);
+\draw[arr] (l2) -- (l3); \draw[arr] (c2) -- (c3);
+\draw[arr] (l3.south) -- (l3.south |- dash.north); \draw[arr] (c3.south) -- (c3.south |- dash.north);
+\end{tikzpicture}
+\end{document}

@@ -1,18 +1,19 @@
-"""AgriWatch locust prototype: load the trained ConvLSTM, forecast, and draw risk maps.
+"""AgriWatch locust prototype: load the exported model (R*, the tuned persistence-residual ConvLSTM, 5-seed
+ensemble), forecast, and draw risk maps.
 
-python3 prototype/forecast_demo.py [--model prototype/model/convlstm_any_sight_month.pt]
+python3 prototype/forecast_demo.py [--model prototype/model/any_resconvlstm_sight_month_pers_w2-short-lo-bce.pt]
                                    [--origins 2020-07-11 ...] [--out prototype/dashboard.html]
 
 For each forecast origin the script
-  1. takes the latest 12 input steps (6 anomaly channels, recent sightings, month),
-  2. runs the trained ConvLSTM (three heads: 28, 42, 56 days ahead),
+  1. takes the latest 12 input steps (6 anomaly channels, recent sightings, month, and for R the persistence map),
+  2. runs every seed of the exported network (three heads: 28, 42, 56 days ahead) and averages their risk maps,
   3. computes the persistence baseline from recent sightings only,
   4. shows both next to what was actually recorded (known cells only) when the outcome exists.
 It writes one self-contained HTML dashboard (images embedded) and prints the numbers.
 The model was trained only on labels that had ended by its cut-off date (see the model card in
 the dashboard), so origins on or after that date are honest, out-of-sample forecasts.
 """
-import argparse, base64, io, os, sys
+import argparse, base64, glob, io, os, sys
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,32 +36,66 @@ EXTENT = [C.LON_MIN if hasattr(C, "LON_MIN") else 68, C.LON_MAX if hasattr(C, "L
           C.LAT_MIN if hasattr(C, "LAT_MIN") else 24, C.LAT_MAX if hasattr(C, "LAT_MAX") else 31]
 
 
+ROOT = os.path.dirname(HERE)
+DEFAULT_MODEL = os.path.join(HERE, "model", "any_resconvlstm_sight_month_pers_w2-short-lo-bce.pt")
+DEFAULT_REPLAY = os.path.join(ROOT, "output", "rolling_nn_preds_any_resconvlstm_sight_month_pers_w2-short-lo-bce_s[0-9].npz")
+
+
+class Ensemble:
+    """The exported model: one or more seeds of the same network. Risk = mean of the seeds' risk maps."""
+
+    def __init__(self, ck):
+        self.kind, self.variant = ck["kind"], ck["variant"]
+        self.seeds, self.nets = [], []
+        for m in ck["members"]:
+            r = N.NeuralRisk(ck["kind"], variant=ck["variant"], seed=m["seed"], hidden=ck.get("hidden"), device="cpu")
+            net = r._new(); net.load_state_dict(m["state"]); net.eval()
+            self.seeds.append(m["seed"]); self.nets.append(net)
+
+    def risk(self, x):
+        """x: (12, C, H, W) input window -> (3, H, W) risk maps."""
+        t = torch.tensor(np.ascontiguousarray(x, dtype=np.float32))[None]
+        with torch.no_grad():
+            return np.mean([torch.sigmoid(net(t))[0].numpy() for net in self.nets], 0)
+
+
 def load_model(path):
     ck = torch.load(path, map_location="cpu", weights_only=False)
-    m = N.NeuralRisk(ck["kind"], variant=ck["variant"], seed=ck["seed"])
-    m.net = m._new(); m.net.load_state_dict(ck["state"]); m.net.eval()
-    return m, ck
+    if "members" not in ck:                                    # older single-seed export
+        ck = dict(ck, members=[dict(seed=ck["seed"], state=ck["state"], best_val=ck["best_val"])], code="M")
+    ck.setdefault("code", "M")
+    ck["seeds"] = [m["seed"] for m in ck["members"]]
+    ck["best_val"] = float(np.mean([m["best_val"] for m in ck["members"]]))
+    return Ensemble(ck), ck
+
+
+def load_replay(pattern):
+    """Stored rolling-origin forecasts of every seed matching `pattern`, averaged: {horizon index: (45, H, W)}."""
+    files = sorted(glob.glob(pattern))
+    if not files:
+        return None
+    runs = [np.load(f) for f in files]
+    return {j: np.mean([d[next(k for k in d.files if k.endswith(f"|{h}"))] for d in runs], 0)
+            for j, h in enumerate(C.HORIZONS)}
 
 
 def live_forecast(S, D, model, oi):
-    """Run the trained network on the latest 12 steps of this origin: (3, H, W) risk maps."""
+    """Run the trained network(s) on the latest 12 steps of this origin: (3, H, W) risk maps."""
     k0 = next(iter(D.by_origin[oi].values()))
-    x = torch.tensor(N.build_input(S, k0, model.variant))[None]
-    with torch.no_grad():
-        return torch.sigmoid(model.net(x))[0].numpy()
+    return model.risk(N.build_input(S, k0, model.variant))
 
 
 def replay_forecast(S, D, preds, oi):
-    """Stored rolling-origin forecast for this origin (made by the model refitted at the time)."""
+    """Stored rolling-origin forecast for this origin (made by the models refitted at the time)."""
     import rolling as R
     out = []
     for j in range(3):
         ev = R.eval_indices(S, j)
-        out.append(preds[f"M ConvLSTM [sight_month]|{C.HORIZONS[j]}"][int(np.where(ev == D.by_origin[oi][j])[0][0])])
+        out.append(preds[j][int(np.where(ev == D.by_origin[oi][j])[0][0])])
     return np.stack(out)
 
 
-def fig_for_origin(S, D, P, oi, target="any"):
+def fig_for_origin(S, D, P, oi, target="any", label="R*"):
     k0 = next(iter(D.by_origin[oi].values()))
     pers = Persistence(0 if target == "any" else 1).predict(S, [k0])[0]  # same map for every horizon
     fig, ax = plt.subplots(3, 3, figsize=(11.5, 11.5), dpi=90)
@@ -69,7 +104,7 @@ def fig_for_origin(S, D, P, oi, target="any"):
     for j in range(3):
         k = D.by_origin[oi].get(j)
         a = ax[0, j]; im = a.imshow(P[j], vmin=0, vmax=1, cmap="YlOrRd", extent=EXTENT, aspect="auto")
-        a.set_title(f"ConvLSTM, {HNAMES[j]}", fontsize=11)
+        a.set_title(f"{label}, {HNAMES[j]}", fontsize=11)
         a = ax[1, j]; a.imshow(pers, vmin=0, vmax=1, cmap="YlOrRd", extent=EXTENT, aspect="auto")
         a.set_title("Persistence (sightings only)", fontsize=11)
         a = ax[2, j]
@@ -95,15 +130,15 @@ def fig_for_origin(S, D, P, oi, target="any"):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default=os.path.join(HERE, "model", "convlstm_any_sight_month.pt"))
+    ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--origins", nargs="*", default=None, help="ISO dates to REPLAY from the stored rolling forecasts")
-    ap.add_argument("--replay", default=os.path.join(os.path.dirname(HERE), "output", "rolling_nn_preds_any_convlstm_sight_month_s1.npz"))
+    ap.add_argument("--replay", default=DEFAULT_REPLAY, help="glob of the stored per-seed forecasts (averaged)")
     ap.add_argument("--out", default=os.path.join(HERE, "dashboard.html"))
     a = ap.parse_args()
     model, ck = load_model(a.model)
     S = Samples("any", include_all=True); D = N.OriginData(S)
     cut = date.fromisoformat(ck["cutoff"])
-    preds = np.load(a.replay) if os.path.exists(a.replay) else None
+    preds = load_replay(a.replay)
     default = ["2019-06-10", "2019-12-03", "2020-04-06", "2020-06-09", "2020-07-11", "2020-08-12"]
     replay = [date.fromisoformat(s) for s in (a.origins if a.origins is not None else default)] if preds is not None else []
     usable = [o for i, o in enumerate(S.origins) if i in D.by_origin]
@@ -113,7 +148,7 @@ def main():
     blocks = []
     for oi, mode in jobs:
         P = replay_forecast(S, D, preds, oi) if mode == "replay" else live_forecast(S, D, model, oi)
-        img, st = fig_for_origin(S, D, P, oi)
+        img, st = fig_for_origin(S, D, P, oi, label=ck["code"])
         rows = "".join(
             f"<tr><td>{s['h']} d</td><td>{s['known']}</td><td>{s['pos']}</td>"
             f"<td>{'' if np.isnan(s['pr_m']) else format(s['pr_m'], '.2f')}</td>"
@@ -126,7 +161,7 @@ def main():
     opts = "".join(f'<option value="{i}">{d}</option>' for i, (d, _, _) in enumerate(blocks))
     panels = "".join(
         f'<div class="p" id="p{i}" style="display:{"block" if i == 0 else "none"}"><img src="data:image/png;base64,{img}" alt="risk maps for forecast origin {d}">'
-        f'<table><tr><th>Horizon</th><th>Known cells</th><th>Positive cells</th><th>PR-AUC ConvLSTM</th><th>PR-AUC persistence</th></tr>{rows}</table></div>'
+        f'<table><tr><th>Horizon</th><th>Known cells</th><th>Positive cells</th><th>PR-AUC {ck['code']}</th><th>PR-AUC persistence</th></tr>{rows}</table></div>'
         for i, (d, img, rows) in enumerate(blocks))
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>AgriWatch locust prototype</title>
 <style>body{{font-family:system-ui,Arial,sans-serif;background:#F4F1E8;color:#14251D;margin:0;padding:24px;max-width:1100px;margin:auto}}
@@ -140,13 +175,15 @@ select{{font-size:16px;padding:4px}}.warn{{background:#10231C;color:#F4F1E8;bord
 {panels}
 <p>Outcome colours: <b style="color:#B97A00">amber</b> = locust recorded, <b style="color:#1F5A44">dark green</b> = survey found none, <b style="color:#6B6650">grey</b> = unknown (not scored).
 Risk maps: darker red = higher forecast risk.</p></div>
-<div class="card"><b>Model card.</b> {ck['name']}; seed {ck['seed']}; inputs: 6 anomaly channels + 3 recent-sightings channels + month (11 channels × 12 steps);
-trained on labels that had ended by {ck['cutoff']}; validation PR-AUC at that refit {ck['best_val']:.3f}.
+<div class="card"><b>Model card.</b> {ck['code']} {ck['name']}; seeds {', '.join(map(str, ck['seeds']))} (risk maps averaged);
+inputs: {N.VARIANTS[ck['variant']]} channels × 12 steps (anomalies, recent sightings, month{', persistence map' if ck['variant'] == 'sight_month_pers' else ''});
+trained on labels that had ended by {ck['cutoff']}; mean validation PR-AUC at that refit {ck['best_val']:.3f}.
 Replay origins show the forecast the rolling protocol made at that time, using only labels known then. The live origin runs the final exported model on the newest input window, which has no recorded positives yet.</div>
-<div class="warn"><b>Read with care.</b> Rolling-origin evaluation of this model family did not clearly beat the simple persistence rule
-(see the results table in docs/RESULTS.md). The maps are a research prototype, not an operational warning.
+<div class="warn"><b>Read with care.</b> In the pre-registered rolling-origin test (2019–2020) R*, the tuned persistence-residual
+ConvLSTM, beat the persistence rule at all three horizons (docs/RESULTS_FINAL.md). It is a learned correction on top of persistence,
+tested on one outbreak period. The plain ConvLSTM did not beat persistence. Research prototype, not an operational warning.
 Per-origin PR-AUC values come from a single forecast and are indicative only. Grey cells in the outcome panel are unknown, not negative.</div></html>"""
-    open(a.out, "w").write(html)
+    open(a.out, "w", encoding="utf-8").write(html)
     print("wrote", a.out)
 
 

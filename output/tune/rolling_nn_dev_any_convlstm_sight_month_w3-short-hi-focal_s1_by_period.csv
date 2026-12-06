@@ -1,0 +1,16 @@
+model,horizon,period,origins,prevalence,pr_auc
+M ConvLSTM [sight_month] {w3-short-hi-focal},28,2014H2,1,0.0,
+M ConvLSTM [sight_month] {w3-short-hi-focal},28,2015H1,12,0.08659217877094973,0.33285910756562814
+M ConvLSTM [sight_month] {w3-short-hi-focal},28,2015H2,11,0.6821515892420538,0.7369478729573233
+M ConvLSTM [sight_month] {w3-short-hi-focal},28,2016H1,12,0.11047180667433831,0.06888421668249725
+M ConvLSTM [sight_month] {w3-short-hi-focal},28,2016H2,9,0.04020100502512563,0.13950205547370265
+M ConvLSTM [sight_month] {w3-short-hi-focal},42,2014H2,2,0.0,
+M ConvLSTM [sight_month] {w3-short-hi-focal},42,2015H1,12,0.19712793733681463,0.4580578005617475
+M ConvLSTM [sight_month] {w3-short-hi-focal},42,2015H2,11,0.6688829787234043,0.7125011897670297
+M ConvLSTM [sight_month] {w3-short-hi-focal},42,2016H1,12,0.060085836909871244,0.04766943070738996
+M ConvLSTM [sight_month] {w3-short-hi-focal},42,2016H2,8,0.03918722786647315,0.1268006213618914
+M ConvLSTM [sight_month] {w3-short-hi-focal},56,2014H2,3,0.0,
+M ConvLSTM [sight_month] {w3-short-hi-focal},56,2015H1,12,0.2767527675276753,0.4501057564267159
+M ConvLSTM [sight_month] {w3-short-hi-focal},56,2015H2,11,0.646814404432133,0.7144408496214032
+M ConvLSTM [sight_month] {w3-short-hi-focal},56,2016H1,12,0.020428015564202335,0.13952432190885136
+M ConvLSTM [sight_month] {w3-short-hi-focal},56,2016H2,7,0.0285204991087344,0.07091965168264792

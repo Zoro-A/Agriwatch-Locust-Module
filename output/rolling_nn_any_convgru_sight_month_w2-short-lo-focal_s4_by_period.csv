@@ -1,0 +1,16 @@
+model,horizon,period,origins,prevalence,pr_auc
+G ConvGRU [sight_month] {w2-short-lo-focal},28,2018H2,1,0.0,
+G ConvGRU [sight_month] {w2-short-lo-focal},28,2019H1,12,0.3336575875486381,0.6085269100066701
+G ConvGRU [sight_month] {w2-short-lo-focal},28,2019H2,11,0.8694424841213833,0.9157924132434441
+G ConvGRU [sight_month] {w2-short-lo-focal},28,2020H1,12,0.4107142857142857,0.43627401980208624
+G ConvGRU [sight_month] {w2-short-lo-focal},28,2020H2,9,0.03262347077480743,0.07761364858575583
+G ConvGRU [sight_month] {w2-short-lo-focal},42,2018H2,2,0.0,
+G ConvGRU [sight_month] {w2-short-lo-focal},42,2019H1,12,0.3885350318471338,0.6723842699645911
+G ConvGRU [sight_month] {w2-short-lo-focal},42,2019H2,11,0.8673091178650852,0.9176026235153621
+G ConvGRU [sight_month] {w2-short-lo-focal},42,2020H1,12,0.3675774134790528,0.3686188764985384
+G ConvGRU [sight_month] {w2-short-lo-focal},42,2020H2,8,0.012358946802794197,0.04567828001064887
+G ConvGRU [sight_month] {w2-short-lo-focal},56,2018H2,3,0.0,
+G ConvGRU [sight_month] {w2-short-lo-focal},56,2019H1,12,0.4351610095735422,0.720683778100389
+G ConvGRU [sight_month] {w2-short-lo-focal},56,2019H2,11,0.8486739469578783,0.8785782299152154
+G ConvGRU [sight_month] {w2-short-lo-focal},56,2020H1,12,0.34098360655737703,0.31010628375067945
+G ConvGRU [sight_month] {w2-short-lo-focal},56,2020H2,7,0.005878510777269758,0.02311363666914379

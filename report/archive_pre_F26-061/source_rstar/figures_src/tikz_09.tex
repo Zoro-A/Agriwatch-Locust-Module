@@ -1,0 +1,43 @@
+\documentclass[11pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,shapes.geometric,fit,calc,backgrounds,patterns}
+\tikzset{
+  box/.style={draw=black!70, rounded corners=2pt, align=center, minimum height=8mm, font=\footnotesize, fill=white, inner sep=3pt},
+  loc/.style={box, fill=teal!14},
+  crp/.style={box, fill=orange!16},
+  shd/.style={box, fill=gray!15},
+  src/.style={box, fill=blue!8},
+  arr/.style={-{Latex[length=2mm]}, thick, draw=black!75},
+  darr/.style={-{Latex[length=2mm]}, thick, dashed, draw=black!65},
+  grp/.style={draw=black!45, dashed, rounded corners=3pt, inner sep=5pt}
+}
+
+
+\begin{document}
+\begin{tikzpicture}[x=0.66cm,y=1cm]
+% locust timeline: x = year - 2001 (2001 .. 2021)
+\node[font=\scriptsize,anchor=west] at (0,2.55) {Locust module: split by time (target-window dates); training targets 2008--2019};
+\draw[fill=gray!20] (0,1.7) rectangle (20,2.2); \node[font=\scriptsize] at (10,1.95) {Satellite and climate inputs 2001--2020};
+\draw[fill=blue!12] (0,1.1) rectangle (19,1.6); \node[font=\scriptsize] at (9.5,1.35) {Climatology reference 2001--2019};
+\draw[fill=teal!30] (7,0) rectangle (19,0.6); \node[font=\footnotesize] at (13,0.3) {Train: targets 2008--2019};
+\draw[fill=orange!35] (19,0) rectangle (19.5,0.6);
+\draw[fill=red!35] (19.5,0) rectangle (20,0.6);
+\draw[fill=gray!60,pattern=north east lines,pattern color=black!50] (18.85,0) rectangle (19,0.6);
+\draw[fill=gray!60,pattern=north east lines,pattern color=black!50] (19.35,0) rectangle (19.5,0.6);
+\draw[fill=red!15] (18,-0.8) rectangle (20,-0.3);
+\node[font=\scriptsize,anchor=east] at (17.9,-0.55) {Rolling-origin evaluation: 45 origins per horizon (targets 2019--2020)};
+\foreach \y in {2001,2005,2009,2013,2017}{\draw (\y-2001,-1.0)--(\y-2001,-1.12); \node[font=\scriptsize] at (\y-2001,-1.35) {\y};}
+\draw (20,-1.0)--(20,-1.12); \node[font=\scriptsize] at (20,-1.35) {2021};
+\node[font=\scriptsize,anchor=west] at (0,-1.85) {Validation = Jan--Jun 2020 (orange), test = Jul--Dec 2020 (red); hatched = embargo (per horizon)};
+% crop partition
+\node[font=\scriptsize,anchor=west] at (0,-2.7) {Crop module: split by district (whole districts held out); never by season};
+\foreach \i/\c in {0/teal!30,1/teal!30,2/teal!30,3/teal!30,4/orange!35,5/red!35}{
+  \draw[fill=\c] (\i*3.4,-3.8) rectangle (\i*3.4+3.2,-3.1);}
+\node[font=\scriptsize] at (1.7,-3.45) {District A};\node[font=\scriptsize] at (5.1,-3.45) {District B};
+\node[font=\scriptsize] at (8.5,-3.45) {District C};\node[font=\scriptsize] at (11.9,-3.45) {District D};
+\node[font=\scriptsize] at (15.3,-3.45) {District E (val.)};\node[font=\scriptsize] at (18.7,-3.45) {District F (test)};
+\end{tikzpicture}
+\end{document}

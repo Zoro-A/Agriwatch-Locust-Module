@@ -1,15 +1,17 @@
 """AgriWatch locust prototype: a small local web app to try the trained model.
 
-python3 prototype/app.py [--port 8000] [--model prototype/model/convlstm_any_sight_month.pt]
+python3 prototype/app.py [--port 8000] [--model prototype/model/any_resconvlstm_sight_month_pers_w2-short-lo-bce.pt]
 then open http://127.0.0.1:8000
 
-Pick a forecast origin (a 16-day step with a full 12-step input history), choose "live" (run the trained
-network now) or "replay" (the stored rolling-origin forecast made at that time), and see the risk maps at
-28, 42 and 56 days beside the persistence baseline and the recorded outcome. Standard library server only
-(plus torch and matplotlib already used by the project). Endpoints:
+The model is R*, the tuned persistence-residual ConvLSTM: its 5 seeds' risk maps are averaged, which is the seed
+ensemble the pre-registered rule scored (docs/RESULTS_FINAL.md). Pick a forecast origin (a 16-day step with a full
+12-step input history), choose "live" (run the final networks now) or "replay" (the stored rolling-origin forecasts
+made at that time, averaged over the seeds), and see the risk maps at 28, 42 and 56 days beside the persistence
+baseline and the recorded outcome. Standard library server only (plus torch and matplotlib already used by the
+project). Endpoints:
   /                      the page            /map?origin=2020-04-06&mode=live   PNG
-  /api/forecast?origin=2020-04-06           JSON: risk maps (3 x 28 x 24) for ConvLSTM and persistence
-  /api/origins                              JSON: usable origins
+  /api/forecast?origin=2020-04-06           JSON: risk maps (3 x 28 x 24) for the model ("model") and persistence
+  /api/meta, /api/results, /api/inputs, /api/backtest, /api/origins, POST /api/whatif
 """
 import argparse, base64, csv, glob, json, mimetypes, os, re, sys, threading
 from datetime import date, timedelta
@@ -33,12 +35,11 @@ LOCK = threading.Lock()                      # one forecast at a time (torch + m
 STATE = {}
 
 
-def setup(model_path, replay_path):
+def setup(model_path=F.DEFAULT_MODEL, replay=F.DEFAULT_REPLAY):
     model, ck = F.load_model(model_path)
     S = Samples("any", include_all=True)
     D = N.OriginData(S)
-    STATE.update(model=model, ck=ck, S=S, D=D, cut=date.fromisoformat(ck["cutoff"]),
-                 preds=np.load(replay_path) if os.path.exists(replay_path) else None,
+    STATE.update(model=model, ck=ck, S=S, D=D, cut=date.fromisoformat(ck["cutoff"]), preds=F.load_replay(replay),
                  usable=[o for i, o in enumerate(S.origins) if i in D.by_origin])
     STATE["replayable"] = _replayable(S, D) if STATE["preds"] is not None else set()
 
@@ -50,7 +51,7 @@ def _replayable(S, D):
 
 
 def forecast(origin, mode="live"):
-    """-> (P (3,H,W) ConvLSTM, persistence (H,W), used_mode). Replay falls back to live if no stored forecast."""
+    """-> (P (3,H,W) model risk, persistence (H,W), used_mode). Replay falls back to live if no stored forecast."""
     S, D = STATE["S"], STATE["D"]
     oi = S.origins.index(origin)
     if mode == "replay" and STATE["preds"] is not None:
@@ -70,14 +71,14 @@ def outcome_and_stats(S, D, P, pers, oi):
     out, stats = [], []
     for j in range(3):
         k = D.by_origin[oi].get(j)
-        st = dict(h=C.HORIZONS[j], window=None, known=0, pos=0, pr_convlstm=None, pr_persistence=None)
+        st = dict(h=C.HORIZONS[j], window=None, known=0, pos=0, pr_model=None, pr_persistence=None)
         if k is not None:
             st["window"] = [S.tw_start[k].isoformat(), (S.tw_end[k] - timedelta(days=1)).isoformat()]
             Y, M = S.Y[k], S.M[k]
             out.append(np.where(M == 0, 0, np.where(Y == 1, 2, 1)).astype(int).tolist())
             st.update(known=int(M.sum()), pos=int((Y * M).sum()))
             if 0 < st["pos"] < st["known"]:
-                st["pr_convlstm"] = float(Mx.pr_auc(P[j][None], Y[None], M[None]))
+                st["pr_model"] = float(Mx.pr_auc(P[j][None], Y[None], M[None]))
                 st["pr_persistence"] = float(Mx.pr_auc(pers[None], Y[None], M[None]))
         else:
             out.append(None)
@@ -106,19 +107,23 @@ def results_payload():
         for r in _read_csv(f):
             r["seed"] = int(m.group(1)); seeds.append(r)
     by_period = _read_csv(os.path.join(out, "rolling_any_by_period.csv"))
-    for f in sorted(glob.glob(os.path.join(out, "rolling_nn_any_*_sight_month_s[0-9]_by_period.csv"))):
+    for f in sorted(glob.glob(os.path.join(out, "rolling_nn_any_*_sight_month*_s[0-9]_by_period.csv"))):
         m = re.search(r"_s(\d+)_by_period\.csv$", f)
         for r in _read_csv(f):
             r["seed"] = int(m.group(1)); by_period.append(r)
     refits = []
-    log = os.path.join(out, "rolling_nn_any_convlstm_sight_month_s1.log")
+    ck = STATE["ck"]
+    log = os.path.join(out, f"rolling_nn_{ck.get('target', 'any')}_{ck['kind']}_{ck['variant']}"
+                            f"{'_' + ck['cfg'] if ck.get('cfg') else ''}_s{ck['seeds'][0]}.log")
     if os.path.exists(log):
         for line in open(log, encoding="utf-8"):
             m = re.match(r"refit (\d+)/(\d+) cutoff (\S+): (\d+) train origins, (\d+) epochs, best val PR-AUC ([\d.]+)", line)
             if m:
                 refits.append(dict(i=int(m[1]), of=int(m[2]), cutoff=m[3], train_origins=int(m[4]), epochs=int(m[5]), val_pr_auc=float(m[6])))
+    dec = os.path.join(out, "decision_any.csv")       # written by compare_models.py (pre-registered rule)
     return dict(models=_read_csv(os.path.join(out, "rolling_all_models.csv")), seeds=seeds, by_period=by_period,
-                labels=_read_csv(os.path.join(out, "label_summary.csv")), refits=refits, coverage=coverage_payload())
+                labels=_read_csv(os.path.join(out, "label_summary.csv")), refits=refits, coverage=coverage_payload(),
+                decision=_read_csv(dec) if os.path.exists(dec) else [])
 
 
 def coverage_payload():
@@ -132,8 +137,9 @@ def coverage_payload():
 def meta_payload():
     ck, S = STATE["ck"], STATE["S"]
     origins = [dict(date=str(o), replay=o in STATE["replayable"], in_training=o < STATE["cut"]) for o in STATE["usable"]]
-    return dict(model=dict(name=ck["name"], seed=int(ck["seed"]), cutoff=ck["cutoff"], best_val=float(ck["best_val"]),
-                           variant=ck["variant"], kind=ck["kind"]),
+    return dict(model=dict(name=ck["name"], code=ck["code"], seeds=[int(x) for x in ck["seeds"]], cutoff=ck["cutoff"],
+                           best_val=float(ck["best_val"]), variant=ck["variant"], kind=ck["kind"], cfg=ck.get("cfg"),
+                           hidden=list(ck["hidden"]) if ck.get("hidden") else None, channels=N.VARIANTS[ck["variant"]]),
                 grid=dict(rows=C.N_ROWS, cols=C.N_COLS, lat=[C.LAT_MIN, C.LAT_MAX], lon=[C.LON_MIN, C.LON_MAX], cell=C.CELL),
                 horizons=list(C.HORIZONS), step_days=C.STEP_DAYS, target_len=C.TARGET_LEN, seq_len=C.SEQ_LEN,
                 clim_years=[C.CLIM_YEARS[0], C.CLIM_YEARS[-1]], blocks={k: [str(a), str(b)] for k, (a, b) in C.BLOCKS.items()},
@@ -168,13 +174,13 @@ def inputs_payload(origin):
 
 
 def whatif(origin, shifts=None, n_steps=3, box=None, sightings=()):
-    """Run the final network on the real input window and on an edited copy; return both risk maps.
+    """Run the final networks on the real input window and on an edited copy; return both risk maps.
     shifts: anomaly shift (in standard deviations) per channel, added to the last n_steps steps inside `box`.
-    sightings: cells at which a recent sighting (and the survey that found it) is injected into the last step."""
-    import torch
+    sightings: cells at which a recent sighting (and the survey that found it) is injected into the last step.
+    For R the persistence-map channel is recomputed from the edited sightings, as it would be from real ones."""
     S, model = STATE["S"], STATE["model"]
     oi = S.origins.index(origin)
-    x = N.build_input(S, _k0(oi), model.variant).copy()                               # (12, 11, H, W)
+    x = N.build_input(S, _k0(oi), model.variant).copy()                               # (12, 11 or 12, H, W)
     base = x.copy()
     r0, r1, c0, c1 = (box["r0"], box["r1"], box["c0"], box["c1"]) if box else (0, C.N_ROWS - 1, 0, C.N_COLS - 1)
     n = max(1, min(int(n_steps), C.SEQ_LEN))
@@ -187,11 +193,9 @@ def whatif(origin, shifts=None, n_steps=3, box=None, sightings=()):
         x[-1, 6, r, c] = 1.0; x[-1, 8, r, c] = 1.0
         if s_.get("breeding"):
             x[-1, 7, r, c] = 1.0
-
-    def run(a):
-        with torch.no_grad():
-            return torch.sigmoid(model.net(torch.tensor(a)[None]))[0].numpy()
-    p0, p1 = run(base), run(x)
+    if model.variant == "sight_month_pers" and sightings:
+        x[:, -1] = Persistence(0).score(x[:, 6]).astype(np.float32)[None]
+    p0, p1 = model.risk(base), model.risk(x)
     d = p1 - p0
     per_h = []
     for j in range(3):
@@ -206,7 +210,7 @@ _BACKTEST = {}
 
 
 def backtest_payload():
-    """Rolling-origin forecasts of the exported seed, scored per origin and pooled, against persistence."""
+    """Stored rolling-origin forecasts of the exported model (seed mean), scored per origin and pooled, vs persistence."""
     if _BACKTEST:
         return _BACKTEST
     S, preds = STATE["S"], STATE["preds"]
@@ -214,7 +218,7 @@ def backtest_payload():
     qs = list(range(5, 101, 5))
     for j, h in enumerate(C.HORIZONS):
         ev = R.eval_indices(S, j)
-        P = preds[f"M ConvLSTM [sight_month]|{h}"]
+        P = preds[j]
         pers = Persistence(0).predict(S, list(ev))
         Y, M = S.Y[ev], S.M[ev]
         per = []
@@ -222,12 +226,12 @@ def backtest_payload():
             known, pos = int(M[i].sum()), int((Y[i] * M[i]).sum())
             ok = 0 < pos < known
             per.append(dict(origin=str(S.origin_date[k]), known=known, pos=pos,
-                            pr_convlstm=float(Mx.pr_auc(P[i][None], Y[i][None], M[i][None])) if ok else None,
+                            pr_model=float(Mx.pr_auc(P[i][None], Y[i][None], M[i][None])) if ok else None,
                             pr_persistence=float(Mx.pr_auc(pers[i][None], Y[i][None], M[i][None])) if ok else None))
         out["horizons"].append(dict(
             h=h, origins=per, prevalence=float(Mx.prevalence(Y, M)),
-            pooled=dict(convlstm=float(Mx.pr_auc(P, Y, M)), persistence=float(Mx.pr_auc(pers, Y, M))),
-            curve=dict(area=qs, convlstm=[Mx.recall_at_alert_area(P, Y, M, q) for q in qs],
+            pooled=dict(model=float(Mx.pr_auc(P, Y, M)), persistence=float(Mx.pr_auc(pers, Y, M))),
+            curve=dict(area=qs, model=[Mx.recall_at_alert_area(P, Y, M, q) for q in qs],
                        persistence=[Mx.recall_at_alert_area(pers, Y, M, q) for q in qs])))
     _BACKTEST.update(out)
     return _BACKTEST
@@ -251,7 +255,8 @@ img{max-width:100%}.warn{background:#10231C;color:#F4F1E8;border-radius:12px;pad
 <label>Mode <select id="m"><option value="live">live (run trained model now)</option><option value="replay">replay (stored rolling forecast)</option></select></label>
 <button>Forecast</button></form><p id="note"></p><img id="img" alt="risk maps" src=""></div>
 <div class="card"><b>Model.</b> %CARD%</div>
-<div class="warn"><b>Read with care.</b> In the rolling evaluation the ConvLSTM did not beat the simple persistence rule.
+<div class="warn"><b>Read with care.</b> R* is a learned correction on top of the persistence rule; it beat persistence in the
+pre-registered 2019–2020 test, the plain ConvLSTM did not.
 Origins before the model cut-off were seen in training, so live maps there look better than they should; use replay for honest history.
 Grey cells in the outcome row are unknown, not negative. Research prototype, not an operational warning.</div>
 <script>
@@ -279,8 +284,8 @@ class H(BaseHTTPRequestHandler):
             elif u.path == "/" or u.path == "/legacy":
                 opts = "".join(f'<option value="{o}"{" selected" if o == STATE["usable"][-1] else ""}>{o}</option>' for o in STATE["usable"])
                 ck = STATE["ck"]
-                card = (f"{ck['name']}; seed {ck['seed']}; trained on labels that had ended by {ck['cutoff']}; "
-                        f"validation PR-AUC at that refit {ck['best_val']:.3f}.")
+                card = (f"{ck['code']} {ck['name']}; seeds {', '.join(map(str, ck['seeds']))}; trained on labels that had "
+                        f"ended by {ck['cutoff']}; mean validation PR-AUC at that refit {ck['best_val']:.3f}.")
                 self._send(200, PAGE.replace("%OPTS%", opts).replace("%CARD%", card).replace("%CUT%", ck["cutoff"]), "text/html")
             elif u.path == "/api/origins":
                 self._send(200, json.dumps([str(o) for o in STATE["usable"]]), "application/json")
@@ -299,13 +304,13 @@ class H(BaseHTTPRequestHandler):
                     P, pers, used = forecast(o, q.get("mode", ["live"])[0])
                     outcome, stats = outcome_and_stats(STATE["S"], STATE["D"], P, pers, STATE["S"].origins.index(o))
                 self._send(200, json.dumps(dict(origin=str(o), mode=used, horizons=[28, 42, 56], in_training=o < STATE["cut"],
-                                                convlstm=np.round(P, 4).tolist(), persistence=np.round(pers, 4).tolist(),
+                                                model=np.round(P, 4).tolist(), persistence=np.round(pers, 4).tolist(),
                                                 outcome=outcome, stats=stats)), "application/json")
             elif u.path == "/map":
                 o = parse_origin(q)
                 with LOCK:
                     P, _, _ = forecast(o, q.get("mode", ["live"])[0])
-                    img, _ = F.fig_for_origin(STATE["S"], STATE["D"], P, STATE["S"].origins.index(o))
+                    img, _ = F.fig_for_origin(STATE["S"], STATE["D"], P, STATE["S"].origins.index(o), label=STATE["ck"]["code"])
                 self._send(200, base64.b64decode(img), "image/png")
             elif os.path.isfile(os.path.join(DIST, "index.html")) and not u.path.startswith("/api/"):
                 serve_static(self, u.path)
@@ -338,8 +343,8 @@ H.do_POST = _post
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--model", default=os.path.join(HERE, "model", "convlstm_any_sight_month.pt"))
-    ap.add_argument("--replay", default=os.path.join(os.path.dirname(HERE), "output", "rolling_nn_preds_any_convlstm_sight_month_s1.npz"))
+    ap.add_argument("--model", default=F.DEFAULT_MODEL)
+    ap.add_argument("--replay", default=F.DEFAULT_REPLAY, help="glob of the stored per-seed forecasts (averaged)")
     a = ap.parse_args()
     setup(a.model, a.replay)
     print(f"AgriWatch prototype on http://127.0.0.1:{a.port}  (Ctrl+C to stop)")

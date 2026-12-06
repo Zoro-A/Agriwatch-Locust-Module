@@ -99,7 +99,7 @@ export default function App() {
           {meta && (
             <button className="model-chip" onClick={() => setCard(true)} aria-haspopup="dialog">
               <b>Final model · open card</b>
-              <div className="row"><span>Network</span><span>ConvLSTM</span></div>
+              <div className="row"><span>Network</span><span>{meta.model.code} · {meta.model.seeds.length} seeds</span></div>
               <div className="row"><span>Labels to</span><span>{meta.model.cutoff}</span></div>
               <div className="row"><span>Grid</span><span>{meta.grid.rows}×{meta.grid.cols} · {meta.grid.cell}°</span></div>
             </button>
@@ -126,31 +126,45 @@ export default function App() {
           <Active key={tool} meta={meta} results={results} sel={sel} setSel={setSel} go={go} />
         )}
       </main>
-      {card && meta && <ModelCard meta={meta} onClose={() => setCard(false)} />}
+      {card && meta && <ModelCard meta={meta} results={results} onClose={() => setCard(false)} />}
     </div>
   )
 }
 
-function ModelCard({ meta, onClose }) {
+function ModelCard({ meta, results, onClose }) {
   const m = meta.model
+  const R = m.kind === 'resconvlstm'
+  const layers = m.hidden ? m.hidden.join(', ') : '32, 64'
+  const dec = (results?.decision ?? []).filter((r) => r.code === m.code)
+  const pers = (results?.decision ?? []).filter((r) => r.code === 'P')
+  const passed = dec.filter((r) => r.beats === 'True' || r.beats === true).length
   return (
     <div className="modal-back" onClick={onClose} role="presentation">
       <div className="modal" role="dialog" aria-modal="true" aria-label="Model card" onClick={(e) => e.stopPropagation()}>
-        <div className="eyebrow">Model card</div>
-        <h2>ConvLSTM, sightings + month</h2>
+        <div className="eyebrow">Model card · {m.code}</div>
+        <h2>{R ? 'Persistence-residual ConvLSTM, tuned' : m.name}</h2>
         <table className="t" style={{ marginTop: 10 }}>
           <tbody>
-            <tr><td>Network</td><td>2 ConvLSTM layers (32, 64 filters, 3×3), three 1×1 horizon heads</td></tr>
-            <tr><td>Input</td><td>12 steps × 11 channels × {meta.grid.rows}×{meta.grid.cols}</td></tr>
+            {R ? <>
+              <tr><td>How it forecasts</td><td>Starts from the persistence map (recent sightings) and learns a correction to it: risk = σ(a·logit(persistence) + b + ConvLSTM correction), one a, b and head per horizon</td></tr>
+              <tr><td>Correction network</td><td>2 ConvLSTM layers ({layers} filters, 3×3), three 1×1 horizon heads</td></tr>
+            </> : <tr><td>Network</td><td>2 ConvLSTM layers ({layers} filters, 3×3), three 1×1 horizon heads</td></tr>}
+            <tr><td>Settings</td><td>{m.cfg ? <><span className="code">{m.cfg}</span>, chosen on 2015–2016 only, before the 2019–2020 test (Wave C)</> : 'Wave B defaults'}</td></tr>
+            <tr><td>Input</td><td>12 steps × {m.channels} channels × {meta.grid.rows}×{meta.grid.cols}</td></tr>
             <tr><td>Output</td><td>Risk of locust presence per cell, {meta.horizons.join(' / ')} days ahead, 16-day window</td></tr>
-            <tr><td>Seed</td><td>{m.seed} (the median of three)</td></tr>
+            <tr><td>Seeds</td><td>{m.seeds.join(', ')}; the maps are the average of all {m.seeds.length} (the seed ensemble the rule scored)</td></tr>
             <tr><td>Trained on labels ended by</td><td>{m.cutoff}</td></tr>
-            <tr><td>Validation PR-AUC at that refit</td><td>{m.best_val.toFixed(3)}</td></tr>
+            <tr><td>Validation PR-AUC at that refit</td><td>{m.best_val.toFixed(3)} (mean over seeds)</td></tr>
+            {dec.length === 3 && <tr><td>Rolling-origin test, 2019–2020</td><td>
+              Ensemble PR-AUC {dec.map((r) => r.ens.toFixed(3)).join(' / ')} vs persistence {pers.map((r) => r.mean.toFixed(3)).join(' / ')} ({meta.horizons.join(' / ')} d)
+            </td></tr>}
           </tbody>
         </table>
         <p className="prose" style={{ marginTop: 14 }}>
-          In the rolling-origin evaluation this model family did <b>not</b> beat the simple persistence rule. Live maps for dates before the
-          cut-off were seen in training and look better than they should; use Replay for an honest history. Research prototype, not an operational warning.
+          {dec.length === 3 && passed >= 2
+            ? <>Under the pre-registered rule this model <b>beats persistence at {passed} of 3 horizons</b> (Holm-corrected over 21 comparisons). It is a learned correction on top of persistence, tested once, on one outbreak period. The plain ConvLSTM did <b>not</b> beat persistence. </>
+            : <>Under the pre-registered rule this model did <b>not</b> beat the persistence rule. </>}
+          Live maps for dates before the cut-off were seen in training and look better than they should; use Replay for an honest history. Research prototype, not an operational warning.
         </p>
         <button className="btn" onClick={onClose} style={{ marginTop: 16 }}>Close</button>
       </div>
