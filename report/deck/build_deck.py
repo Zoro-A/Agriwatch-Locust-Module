@@ -196,7 +196,7 @@ set_text(shape(s, 960), 'Contents')
 for tid, did, title, desc in ((961, 959, 'Background', 'The problem, the framework and our objectives'),
                               (962, 963, 'Locusts', 'Data, models, pre-registered results, prototype'),
                               (964, 965, 'Wheat', 'Wheat field abnormality screening'),
-                              (966, 967, 'Conclusions', 'What we found and what comes next')):
+                              (966, 967, 'Conclusions', 'What we found and the models we try next')):
     set_text(shape(s, tid), title)
     set_text(shape(s, did), desc)
 
@@ -432,8 +432,28 @@ for tid, did, title, desc in (
 notes(s, 'Contribution: the open dataset and pipeline, three-valued labels, leakage-safe rolling-origin evaluation, '
          'and a pre-registered test. [Faizan: add the crop-module conclusion if it should appear here.]')
 
-# 25 References -----------------------------------------------------------------------------------------
+# 25 Next steps (duplicate of the models layout; plan in docs/NEXT_MODELS.md) ---------------------------------
 s = S[24]
+set_text(shape(s, 1270), 'Next steps: models to try')
+for tid, did, title, desc in (
+        (1271, 1272, 'PredRNN-v2', 'ConvLSTM successor, same residual'),
+        (1273, 1274, 'SimVP / TAU', 'Simple convolutional cores, quick to tune'),
+        (1279, 1280, 'LightGBM', 'Ablation: the design or the network?'),
+        (1275, 1276, 'Earthformer', 'Space-time transformer (stretch)'),
+        (1277, 1278, '2021–2025 test', 'New inputs; years no model has seen'),
+        (1281, 1282, 'Same rules', 'Pre-register, tune 2015–16, test once')):
+    set_text(shape(s, tid), title)
+    size_all(shape(s, tid), 17)
+    set_text(shape(s, did), desc)
+notes(s, 'Keep what made R* work (a learned correction on top of persistence) and try stronger cores: PredRNN-v2, '
+         'SimVP/TAU and, as a stretch, Earthformer. A LightGBM residual shows whether the gain comes from the design '
+         'or from the ConvLSTM. Inputs end in 2020; extracting 2021-2025 gives a test period no model has seen '
+         '(FAO records run to July 2025). Every model is pre-registered, tuned on 2015-2016 only and tested once; '
+         'a model that fails the rule is reported as failing. Prithvi fine-tuning is a further stretch goal. '
+         'Details: docs/NEXT_MODELS.md.')
+
+# 26 References -----------------------------------------------------------------------------------------
+s = S[25]
 set_text(shape(s, 1645), 'Key references')
 set_text(shape(s, 1646), [
     'Shi et al. (2015). Convolutional LSTM network. NeurIPS',
@@ -444,8 +464,8 @@ set_text(shape(s, 1646), [
 ])
 size_all(shape(s, 1646), 12)
 
-# 26 Thanks (Slidesgo attribution stays) ---------------------------------------------------------------------
-s = S[25]
+# 27 Thanks (Slidesgo attribution stays) ---------------------------------------------------------------------
+s = S[26]
 remove(s, 1713, 1716, 1720, 1721)  # social-media icons
 shape(s, 1693).top = Inches(1.5)
 set_text(shape(s, 1693), [
