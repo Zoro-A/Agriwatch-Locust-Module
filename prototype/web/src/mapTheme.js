@@ -19,10 +19,10 @@ const BL = ['#eff3ff', '#c6dbef', '#6baed6', '#2171b5', '#08306b']
 const GR = ['#f2f2f2', '#d0d0d0', '#969696', '#525252', '#111111']
 
 const COMMON = {
-  dark: false, bg: '#ffffff', frame: '#9aa5b1',
+  dark: false, bg: '#ffffff', frame: '#0d1217',
   neg: [[0, '#f1f8f4'], [0.2, '#cfe9dc'], [0.55, '#55ad8c'], [1, '#14573f']],
-  grid: 'rgba(255,255,255,0.7)', axis: '#4a5868', label: '#14202b', halo: 'rgba(255,255,255,0.92)',
-  flag: ['#111827', null], select: ['#ffffff', '#1f5fbf'],
+  grid: 'rgba(255,255,255,0.7)', axis: '#2f3943', label: '#0d1217', halo: 'rgba(255,255,255,0.92)',
+  flag: ['#0d1217', null], select: ['#ffffff', '#0d1217'],
 }
 
 export const THEMES = {
@@ -51,11 +51,11 @@ export const THEMES = {
 }
 export const THEME_ORDER = ['classes', 'heat', 'blues', 'grey']
 
-let current = (() => { try { const t = localStorage.getItem('agriwatch-map-theme-v2'); return THEMES[t] ? t : 'classes' } catch { return 'classes' } })()
+// The demo always opens on the YlOrRd risk classes; other styles last only for the current page load.
+let current = 'classes'
 const subs = new Set()
 export function setMapTheme(id) {
   current = id
-  try { localStorage.setItem('agriwatch-map-theme-v2', id) } catch { /* private mode */ }
   subs.forEach((f) => f())
 }
 const subscribe = (f) => { subs.add(f); return () => subs.delete(f) }

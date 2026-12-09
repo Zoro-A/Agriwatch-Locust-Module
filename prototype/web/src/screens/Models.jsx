@@ -3,7 +3,7 @@ import { Info } from '../components/Icons.jsx'
 import { GROUPS, MODEL_INFO, PERSISTENCE, decisionRow, fmtP, modelOfCode, passes, prevalence } from '../stats.js'
 import { fmt, mean, sd } from '../util.js'
 
-const COLOR = { env: '#b4bcc7', sight: '#8da2c0', 'nn-env': '#8fb0e6', 'nn-sight': '#5f86c4', 'nn-tuned': '#1f5fbf' }
+const COLOR = { env: '#b7bec6', sight: '#8a96a3', 'nn-env': '#c9cdd2', 'nn-sight': '#7d8792', 'nn-tuned': '#2337c6' }
 const ORDER = Object.keys(MODEL_INFO)
 
 /** Rows for one target and horizon: single runs from rolling_all_models.csv, multi-seed models from the seed CSVs. */
@@ -29,7 +29,7 @@ function buildRows(results, target, h) {
 }
 
 function BarChart({ rows, chance, pers, onHover, hovered }) {
-  const W = 1000, LBL = 300, R = 24, rowH = 34, gh = 40
+  const W = 1000, LBL = 300, R = 96, rowH = 34, gh = 40
   const hiMax = Math.max(...rows.map((r) => r.hi ?? Math.max(r.value, ...(r.dots ?? [0]))), pers)
   const max = Math.ceil((hiMax + 0.02) * 10) / 10
   const X = (v) => LBL + (v / max) * (W - LBL - R)
@@ -49,31 +49,31 @@ function BarChart({ rows, chance, pers, onHover, hovered }) {
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="PR-AUC by model">
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={X(t)} x2={X(t)} y1={22} y2={H - 22} stroke="#e3e7ec" strokeWidth="1" />
-          <text x={X(t)} y={H - 6} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12.5" fill="#5b6877">{t.toFixed(1)}</text>
+          <line x1={X(t)} x2={X(t)} y1={22} y2={H - 22} stroke="#dadee3" strokeWidth="1" />
+          <text x={X(t)} y={H - 6} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12.5" fill="#505b66">{t.toFixed(1)}</text>
         </g>
       ))}
-      <line x1={X(chance)} x2={X(chance)} y1={22} y2={H - 22} stroke="#5b6877" strokeWidth="1.5" strokeDasharray="5 4" />
-      <text x={X(chance) + 5} y={16} fontFamily="var(--font-mono)" fontSize="12.5" fill="#3b4958">chance {chance.toFixed(2)}</text>
-      <line x1={X(pers)} x2={X(pers)} y1={22} y2={H - 22} stroke="#14202b" strokeWidth="2" />
-      <text x={X(pers) + 5} y={16} fontFamily="var(--font-mono)" fontSize="12.5" fontWeight="600" fill="#14202b">persistence {pers.toFixed(2)}</text>
+      <line x1={X(chance)} x2={X(chance)} y1={22} y2={H - 22} stroke="#505b66" strokeWidth="1.5" strokeDasharray="5 4" />
+      <text x={X(chance) + 5} y={16} fontFamily="var(--font-mono)" fontSize="12.5" fill="#2f3943">chance {chance.toFixed(2)}</text>
+      <line x1={X(pers)} x2={X(pers)} y1={22} y2={H - 22} stroke="#0d1217" strokeWidth="2" />
+      <text x={X(pers) + 5} y={16} fontFamily="var(--font-mono)" fontSize="12.5" fontWeight="600" fill="#0d1217">persistence {pers.toFixed(2)}</text>
       {items.map((it, i) => it.type === 'group' ? (
-        <text key={i} x={0} y={it.y + 22} fontFamily="var(--font-mono)" fontSize="12.5" letterSpacing="1.4" fill="#5b6877">{GROUPS[it.g].title.toUpperCase()}</text>
+        <text key={i} x={0} y={it.y + 22} fontFamily="var(--font-mono)" fontSize="12.5" letterSpacing="1.4" fill="#505b66">{GROUPS[it.g].title.toUpperCase()}</text>
       ) : (
         <g key={i} tabIndex={0} onMouseEnter={() => onHover(it.r)} onFocus={() => onHover(it.r)} onMouseLeave={() => onHover(null)} onBlur={() => onHover(null)}
           style={{ outline: 'none', cursor: 'default' }} opacity={hovered && hovered.model !== it.r.model ? 0.55 : 1}>
-          <rect x={0} y={it.y} width={W} height={rowH} fill={hovered?.model === it.r.model ? 'rgba(31,95,191,.08)' : 'transparent'} />
-          <text x={8} y={it.y + 21} fontFamily="var(--font-mono)" fontSize="12.5" fill="#5b6877">{it.r.code}</text>
-          <text x={52} y={it.y + 22} fontFamily="var(--font-body)" fontSize="15" fontWeight={it.r.model === PERSISTENCE ? 700 : 500} fill="#14202b">{it.r.name}</text>
-          <rect x={LBL} y={it.y + 8} width={Math.max(2, X(it.r.value) - LBL)} height={18} rx="3" fill={it.r.model === PERSISTENCE ? '#14202b' : COLOR[it.r.group]} />
+          <rect x={0} y={it.y} width={W} height={rowH} fill={hovered?.model === it.r.model ? 'rgba(35,55,198,.08)' : 'transparent'} />
+          <text x={8} y={it.y + 21} fontFamily="var(--font-mono)" fontSize="12.5" fill="#505b66">{it.r.code}</text>
+          <text x={52} y={it.y + 22} fontFamily="var(--font-body)" fontSize="15" fontWeight={it.r.model === PERSISTENCE ? 700 : 500} fill="#0d1217">{it.r.name}</text>
+          <rect x={LBL} y={it.y + 8} width={Math.max(2, X(it.r.value) - LBL)} height={18} rx="3" fill={it.r.model === PERSISTENCE ? '#0d1217' : COLOR[it.r.group]} />
           {it.r.lo != null && (
-            <g stroke="#14202b" strokeWidth="1.4"><line x1={X(it.r.lo)} x2={X(it.r.hi)} y1={it.y + 17} y2={it.y + 17} /><line x1={X(it.r.lo)} x2={X(it.r.lo)} y1={it.y + 12} y2={it.y + 22} /><line x1={X(it.r.hi)} x2={X(it.r.hi)} y1={it.y + 12} y2={it.y + 22} /></g>
+            <g stroke="#0d1217" strokeWidth="1.4"><line x1={X(it.r.lo)} x2={X(it.r.hi)} y1={it.y + 17} y2={it.y + 17} /><line x1={X(it.r.lo)} x2={X(it.r.lo)} y1={it.y + 12} y2={it.y + 22} /><line x1={X(it.r.hi)} x2={X(it.r.hi)} y1={it.y + 12} y2={it.y + 22} /></g>
           )}
-          {it.r.dots?.map((d, k) => <circle key={k} cx={X(d)} cy={it.y + 17} r="4.6" fill="#ffffff" stroke="#14202b" strokeWidth="1.5" />)}
-          <text x={X(it.r.hi ?? Math.max(it.r.value, ...(it.r.dots ?? [0]))) + 10} y={it.y + 22} fontFamily="var(--font-mono)" fontSize="13.5" fontWeight="600" fill="#14202b">
+          {it.r.dots?.map((d, k) => <circle key={k} cx={X(d)} cy={it.y + 17} r="4.6" fill="#ffffff" stroke="#0d1217" strokeWidth="1.5" />)}
+          <text x={X(it.r.hi ?? Math.max(it.r.value, ...(it.r.dots ?? [0]))) + 10} y={it.y + 22} fontFamily="var(--font-mono)" fontSize="13.5" fontWeight="600" fill="#0d1217" paintOrder="stroke" stroke="#ffffff" strokeWidth="5" strokeLinejoin="round">
             {it.r.value.toFixed(3)}{it.r.n > 1 ? ` ±${it.r.sd.toFixed(3)}` : ''}
           </text>
-          {it.r.beats && <text x={33} y={it.y + 22} fontSize="15" fontWeight="700" fill="#1d7a46" aria-label="passes the pre-registered rule">✔</text>}
+          {it.r.beats && <text x={33} y={it.y + 22} fontSize="15" fontWeight="700" fill="#116534" aria-label="passes the pre-registered rule">✔</text>}
         </g>
       ))}
     </svg>
@@ -101,24 +101,24 @@ function PeriodChart({ results, h, code }) {
   return (
     <svg viewBox={`0 0 ${W} ${Ht}`} width="100%" role="img" aria-label="PR-AUC by half-year">
       {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <g key={t}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#e3e7ec" /><text x={L - 8} y={Y(t) + 4} textAnchor="end" fontFamily="var(--font-mono)" fontSize="12.5" fill="#5b6877">{t.toFixed(2)}</text></g>
+        <g key={t}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#dadee3" /><text x={L - 8} y={Y(t) + 4} textAnchor="end" fontFamily="var(--font-mono)" fontSize="12.5" fill="#505b66">{t.toFixed(2)}</text></g>
       ))}
       {PERIODS.map((p, i) => {
         const prev = get(PERSISTENCE, p)?.prevalence ?? 0
         return (
           <g key={p}>
-            <rect x={X(i) - bw / 2} y={Y(prev)} width={bw} height={Y(0) - Y(prev)} fill="#e3e7ec" />
-            <text x={X(i)} y={Ht - 34} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="13" fill="#14202b">{p}</text>
-            <text x={X(i)} y={Ht - 15} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{get(PERSISTENCE, p)?.origins} origins</text>
-            <text x={X(i)} y={Ht - 2} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{Math.round(prev * 100)}% positive</text>
+            <rect x={X(i) - bw / 2} y={Y(prev)} width={bw} height={Y(0) - Y(prev)} fill="#dadee3" />
+            <text x={X(i)} y={Ht - 34} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="13" fill="#0d1217">{p}</text>
+            <text x={X(i)} y={Ht - 15} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">{get(PERSISTENCE, p)?.origins} origins</text>
+            <text x={X(i)} y={Ht - 2} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">{Math.round(prev * 100)}% positive</text>
           </g>
         )
       })}
-      {seedLines.map((pts, k) => <path key={k} d={line(pts)} fill="none" stroke="#1f5fbf" strokeWidth="1.3" opacity="0.4" />)}
-      <path d={line(persPts)} fill="none" stroke="#14202b" strokeWidth="2.6" />
-      <path d={line(meanPts)} fill="none" stroke="#1f5fbf" strokeWidth="2.6" />
-      {persPts.map((p) => p.v != null && <circle key={`p${p.i}`} cx={X(p.i)} cy={Y(p.v)} r="4.5" fill="#14202b" />)}
-      {meanPts.map((p) => p.v != null && <circle key={`m${p.i}`} cx={X(p.i)} cy={Y(p.v)} r="4.5" fill="#1f5fbf" />)}
+      {seedLines.map((pts, k) => <path key={k} d={line(pts)} fill="none" stroke="#2337c6" strokeWidth="1.3" opacity="0.4" />)}
+      <path d={line(persPts)} fill="none" stroke="#0d1217" strokeWidth="2.6" />
+      <path d={line(meanPts)} fill="none" stroke="#2337c6" strokeWidth="2.6" />
+      {persPts.map((p) => p.v != null && <circle key={`p${p.i}`} cx={X(p.i)} cy={Y(p.v)} r="4.5" fill="#0d1217" />)}
+      {meanPts.map((p) => p.v != null && <circle key={`m${p.i}`} cx={X(p.i)} cy={Y(p.v)} r="4.5" fill="#2337c6" />)}
     </svg>
   )
 }
@@ -165,10 +165,10 @@ export default function Models({ meta, results }) {
       <div className="card" style={{ marginTop: 16, padding: '18px 22px 12px' }}>
         <BarChart rows={rows} chance={chance} pers={pers.value} onHover={setHover} hovered={hover} />
         <div className="legend" style={{ marginTop: 4 }}>
-          <span><i className="sw" style={{ background: '#14202b' }} /> persistence rule</span>
-          <span><svg width="26" height="12"><line x1="2" x2="24" y1="6" y2="6" stroke="#14202b" strokeWidth="1.4" /><line x1="2" x2="2" y1="1" y2="11" stroke="#14202b" strokeWidth="1.4" /><line x1="24" x2="24" y1="1" y2="11" stroke="#14202b" strokeWidth="1.4" /></svg> bootstrap interval (single runs)</span>
-          <span><svg width="14" height="14"><circle cx="7" cy="7" r="4.6" fill="#ffffff" stroke="#14202b" strokeWidth="1.5" /></svg> one seed (bar = mean)</span>
-          {target === 'any' && <span><b style={{ color: '#1d7a46' }}>✔</b> passes the pre-registered rule at this horizon</span>}
+          <span><i className="sw" style={{ background: '#0d1217' }} /> persistence rule</span>
+          <span><svg width="26" height="12"><line x1="2" x2="24" y1="6" y2="6" stroke="#0d1217" strokeWidth="1.4" /><line x1="2" x2="2" y1="1" y2="11" stroke="#0d1217" strokeWidth="1.4" /><line x1="24" x2="24" y1="1" y2="11" stroke="#0d1217" strokeWidth="1.4" /></svg> bootstrap interval (single runs)</span>
+          <span><svg width="14" height="14"><circle cx="7" cy="7" r="4.6" fill="#ffffff" stroke="#0d1217" strokeWidth="1.5" /></svg> one seed (bar = mean)</span>
+          {target === 'any' && <span><b style={{ color: '#116534' }}>✔</b> passes the pre-registered rule at this horizon</span>}
         </div>
         <div className="chart-note" style={{ minHeight: 24 }}>
           <b style={{ color: 'var(--ink)' }}>{detail.name}</b> ({detail.code}): PR-AUC {fmt(detail.value)}
@@ -193,9 +193,9 @@ export default function Models({ meta, results }) {
             <div className="sub" style={{ marginBottom: 8 }}>PR-AUC by half-year, any life stage, {h}-day horizon</div>
             {target === 'any' ? <PeriodChart results={results} h={h} code={code} /> : <p className="prose">The half-year breakdown is shown for the any-life-stage target.</p>}
             <div className="legend">
-              <span><i className="sw" style={{ background: '#14202b' }} /> persistence</span>
-              <span><i className="sw" style={{ background: '#1f5fbf' }} /> {code}, the model in this app (thick = mean of seeds)</span>
-              <span><i className="sw" style={{ background: '#e3e7ec' }} /> share of positive cells</span>
+              <span><i className="sw" style={{ background: '#0d1217' }} /> persistence</span>
+              <span><i className="sw" style={{ background: '#2337c6' }} /> {code}, the model in this app (thick = mean of seeds)</span>
+              <span><i className="sw" style={{ background: '#dadee3' }} /> share of positive cells</span>
             </div>
           </div>
           <div>

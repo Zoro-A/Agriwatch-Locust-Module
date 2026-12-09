@@ -84,7 +84,7 @@ export default function Inputs({ meta, sel, setSel }) {
           <div className="legend" style={{ marginTop: 10, gap: 12 }}>
             {c.div ? (<>
               <span className="mono" style={{ fontSize: 12.5 }}>−{c.vmax}σ</span><span style={{ width: 170, height: 10, borderRadius: 5, border: '1px solid rgba(0,0,0,.14)', background: rampCss(adaptStops(c.stops, T)) }} /><span className="mono" style={{ fontSize: 12.5 }}>+{c.vmax}σ</span>
-            </>) : (<><span><i className="sw" style={{ background: T.dark ? '#e8eef5' : '#14202b' }} /> yes</span><span><i className="sw" style={{ background: T.dark ? '#1d2a38' : '#f1f3f6' }} /> no</span></>)}
+            </>) : (<><span><i className="sw" style={{ background: T.dark ? '#e8eef5' : '#0d1217' }} /> yes</span><span><i className="sw" style={{ background: T.dark ? '#1d2a38' : '#f1f3f6' }} /> no</span></>)}
             {stats && <span style={{ marginLeft: 'auto' }}><b>{stats.a}</b>&nbsp;<span style={{ color: 'var(--ink-3)' }}>{stats.l}</span></span>}
           </div>
         </section>

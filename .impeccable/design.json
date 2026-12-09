@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T02:30:00Z",
+  "title": "Design System: AgriWatch Locust Risk Atlas",
+  "extensions": {
+    "colorMeta": {
+      "atlas-board": {
+        "role": "neutral",
+        "displayName": "Atlas Board",
+        "canonical": "oklch(93.3% 0.005 248)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242526",
+          "#414244",
+          "#5f6163",
+          "#808285",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#eceff2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(17.9% 0.013 249)",
+        "tonalRamp": [
+          "#070c10",
+          "#20262b",
+          "#3d4348",
+          "#5d6267",
+          "#7e8388",
+          "#a1a6aa",
+          "#c5cace",
+          "#ebeff3"
+        ]
+      },
+      "rstar-ultramarine": {
+        "role": "primary",
+        "displayName": "R* Ultramarine",
+        "canonical": "oklch(43.4% 0.219 268)",
+        "tonalRamp": [
+          "#0e0057",
+          "#0e0082",
+          "#1a24af",
+          "#314ed6",
+          "#5176f6",
+          "#759cff",
+          "#9bc3ff",
+          "#c3eaff"
+        ]
+      },
+      "rstar-pale": {
+        "role": "primary",
+        "displayName": "R* Pale (on band)",
+        "canonical": "oklch(79.3% 0.105 276)",
+        "tonalRamp": [
+          "#060625",
+          "#1c2047",
+          "#373d6b",
+          "#545c92",
+          "#737dba",
+          "#94a0e4",
+          "#b7c4ff",
+          "#ddeaff"
+        ]
+      },
+      "rstar-deep": {
+        "role": "primary",
+        "displayName": "R* Deep"
+      },
+      "rstar-wash": {
+        "role": "primary",
+        "displayName": "R* Wash"
+      },
+      "risk-low": {
+        "role": "secondary",
+        "displayName": "Risk: Low (< 0.10)",
+        "tonalRamp": [
+          "#b30000",
+          "#e34a33",
+          "#fc8d59",
+          "#fdcc8a",
+          "#fef0d9"
+        ]
+      },
+      "risk-guarded": {
+        "role": "secondary",
+        "displayName": "Risk: Guarded (0.10-0.25)"
+      },
+      "risk-elevated": {
+        "role": "secondary",
+        "displayName": "Risk: Elevated (0.25-0.50)"
+      },
+      "risk-high": {
+        "role": "secondary",
+        "displayName": "Risk: High (0.50-0.75)"
+      },
+      "risk-very-high": {
+        "role": "secondary",
+        "displayName": "Risk: Very high (>= 0.75)",
+        "canonical": "oklch(48.1% 0.198 29)",
+        "tonalRamp": [
+          "#360000",
+          "#600000",
+          "#8b0000",
+          "#b70e08",
+          "#da4a3b",
+          "#fd7564",
+          "#ff9f8d",
+          "#ffc9b7"
+        ]
+      },
+      "outcome-locust": {
+        "role": "tertiary",
+        "displayName": "Outcome: Locust Recorded"
+      },
+      "outcome-none": {
+        "role": "tertiary",
+        "displayName": "Outcome: Survey Found None",
+        "canonical": "oklch(85.1% 0.065 163)",
+        "tonalRamp": [
+          "#001007",
+          "#0f2b1f",
+          "#2a4a3b",
+          "#466b59",
+          "#648d79",
+          "#83b19a",
+          "#a4d7bd",
+          "#cafce3"
+        ]
+      },
+      "outcome-unknown": {
+        "role": "tertiary",
+        "displayName": "Outcome: Unknown (hatched, unscored)"
+      },
+      "confirmed-green": {
+        "role": "tertiary",
+        "displayName": "Confirmed Green",
+        "canonical": "oklch(44.7% 0.110 152)",
+        "tonalRamp": [
+          "#001400",
+          "#003108",
+          "#005123",
+          "#277242",
+          "#519364",
+          "#78b689",
+          "#a0d9ae",
+          "#c9fed5"
+        ]
+      },
+      "caution-wash": {
+        "role": "tertiary",
+        "displayName": "Caution Wash",
+        "canonical": "oklch(95.7% 0.055 90)",
+        "tonalRamp": [
+          "#100a01",
+          "#2b2412",
+          "#49412b",
+          "#6a6147",
+          "#8c8264",
+          "#b0a483",
+          "#d6c8a4",
+          "#fdeec5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "One tool title per screen, expanded 125% (font-stretch)."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Headline numbers in metric strips and stats, expanded 112%, tabular."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles and the model card title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Plate (23px) and panel/card (21px) titles."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "The one-sentence result readout under the scrubber."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose, 70-74ch max."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Sub-captions, legends, notes, table cells."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Mono uppercase eyebrows, table heads, metadata keys."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Mono metadata values with slashed zero."
+      }
+    },
+    "shadows": [
+      {
+        "name": "statement-offset",
+        "value": "6px 6px 0 #dfe3fb",
+        "purpose": "Dark R* statement callout only."
+      },
+      {
+        "name": "tooltip-offset",
+        "value": "4px 4px 0 rgba(13, 18, 23, 0.18)",
+        "purpose": "Ink map tooltip."
+      },
+      {
+        "name": "modal-offset",
+        "value": "10px 10px 0 rgba(13, 18, 23, 0.35)",
+        "purpose": "Model card over a 60% ink scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-atlas",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Every transition and keyframe."
+      },
+      {
+        "name": "scan",
+        "value": "0.9s ease-atlas; 3px line sweeps top to bottom, plates staggered 0.08s",
+        "purpose": "Signature motion on each new scene; ultramarine on the R* plate."
+      },
+      {
+        "name": "settle",
+        "value": "0.5s ease-atlas; opacity 0 to 1, translateY 6px to 0",
+        "purpose": "Screen entrance."
+      },
+      {
+        "name": "map-ease",
+        "value": "280ms cubic ease-out between successive risk values",
+        "purpose": "Risk map repaint when the date changes."
+      },
+      {
+        "name": "state",
+        "value": "0.15-0.2s ease-atlas",
+        "purpose": "Hover and press on buttons, segments, tabs."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "meta-3col",
+        "value": "1500px"
+      },
+      {
+        "name": "nav-short",
+        "value": "1400px"
+      },
+      {
+        "name": "stack-split",
+        "value": "1180px"
+      },
+      {
+        "name": "tools-1col",
+        "value": "1100px"
+      },
+      {
+        "name": "plates-1col",
+        "value": "900px"
+      },
+      {
+        "name": "nav-numbers",
+        "value": "760px"
+      },
+      {
+        "name": "phone",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-filled square action (Close, confirm).",
+      "html": "<button class=\"ds-btn\">Close</button>",
+      "css": ".ds-btn{border:1px solid #0d1217;background:#0d1217;color:#fff;border-radius:0;padding:9px 16px;font:600 15.5px 'Archivo Variable',system-ui,sans-serif;cursor:pointer;transition:transform .15s cubic-bezier(.16,1,.3,1),background .2s cubic-bezier(.16,1,.3,1)}.ds-btn:hover{background:#26303a}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:3px solid #2337c6;outline-offset:2px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "White keylined button for Play/Pause and row actions.",
+      "html": "<button class=\"ds-btn-ghost\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><path d=\"M3 1.5v11l9-5.5z\" fill=\"currentColor\"/></svg>Play</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;gap:8px;border:1px solid #0d1217;background:#fff;color:#0d1217;border-radius:0;padding:9px 16px;font:600 15.5px 'Archivo Variable',system-ui,sans-serif;cursor:pointer;transition:background .2s}.ds-btn-ghost:hover{background:#e6e9ec}.ds-btn-ghost:active{transform:translateY(1px)}.ds-btn-ghost:focus-visible{outline:3px solid #2337c6;outline-offset:2px}"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segment",
+      "description": "Band-select strip for mode, horizon and target; selected is solid ink.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">28 days ahead</button><button aria-pressed=\"false\">42 days ahead</button><button aria-pressed=\"false\">56 days ahead</button></div>",
+      "css": ".ds-seg{display:inline-flex;border:1px solid #0d1217;background:#fff}.ds-seg button{border:0;border-left:1px solid #0d1217;background:transparent;padding:9px 16px;font:600 15.5px 'Archivo Variable',system-ui,sans-serif;color:#2f3943;cursor:pointer;transition:background .2s,color .2s}.ds-seg button:first-child{border-left:0}.ds-seg button:hover{background:#e6e9ec;color:#0d1217}.ds-seg button[aria-pressed=true]{background:#0d1217;color:#fff}.ds-seg button:focus-visible{outline:3px solid #2337c6;outline-offset:2px}"
+    },
+    {
+      "name": "Band Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Tool tabs in the black band; the active tab is cut out in the board grey.",
+      "html": "<nav class=\"ds-band\"><button class=\"ds-tab on\"><span class=\"n\">1</span>Forecast</button><button class=\"ds-tab\"><span class=\"n\">2</span>Inputs</button><button class=\"ds-tab\"><span class=\"n\">5</span>Model comparison</button></nav>",
+      "css": ".ds-band{display:flex;align-items:stretch;gap:2px;height:68px;background:#0d1217;padding:0 20px}.ds-tab{display:flex;align-items:center;gap:9px;margin-top:12px;padding:0 14px;border:0;border-radius:0;background:transparent;color:#a7b1bb;font:600 16px 'Archivo Variable',system-ui,sans-serif;cursor:pointer;transition:color .2s,background .2s}.ds-tab:hover{color:#f2f4f6;background:rgba(242,244,246,.06)}.ds-tab.on{background:#e6e9ec;color:#0d1217}.ds-tab .n{font:12.5px 'JetBrains Mono Variable',monospace;border:1px solid currentColor;border-radius:3px;padding:0 5px;line-height:18px}.ds-tab:focus-visible{outline:3px solid #2337c6;outline-offset:2px}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "Mono uppercase status tag; caution variant for training-overlap warnings.",
+      "html": "<span class=\"ds-pill\">Stored forecasts</span> <span class=\"ds-pill warn\">Seen in training · flattering</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:6px;font:12.5px 'JetBrains Mono Variable',monospace;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border:1px solid #0d1217;color:#0d1217;background:#fff}.ds-pill.warn{background:#fff0c7;border-color:#c99a2e;color:#5f3c00}"
+    },
+    {
+      "name": "Scene Plate",
+      "kind": "card",
+      "refersTo": "scene-plate",
+      "description": "Signature: white plate with crop marks, lettered id, expanded title and mono footer; the R* plate is ultramarine.",
+      "html": "<section class=\"ds-plate rs\"><header><span class=\"id\">a</span><h3>R* forecast</h3></header><p class=\"sub\">Risk of locust presence, 28 days ahead.</p><div class=\"map\"><i></i><i></i><i></i><i></i><i></i></div><div class=\"foot\"><span>outlined: top <b>10%</b></span><span>5 seeds averaged</span></div></section>",
+      "css": ".ds-plate{position:relative;background:#fff;border:1px solid #0d1217;padding:18px 18px 14px;max-width:320px;font-family:'Archivo Variable',system-ui,sans-serif;color:#0d1217}.ds-plate::before,.ds-plate::after{content:'';position:absolute;inset:-9px;pointer-events:none;background:linear-gradient(#0d1217,#0d1217) left 0 top 0/9px 1px no-repeat,linear-gradient(#0d1217,#0d1217) left 0 top 0/1px 9px no-repeat,linear-gradient(#0d1217,#0d1217) right 0 top 0/9px 1px no-repeat,linear-gradient(#0d1217,#0d1217) right 0 top 0/1px 9px no-repeat}.ds-plate::after{background:linear-gradient(#0d1217,#0d1217) left 0 bottom 0/9px 1px no-repeat,linear-gradient(#0d1217,#0d1217) left 0 bottom 0/1px 9px no-repeat,linear-gradient(#0d1217,#0d1217) right 0 bottom 0/9px 1px no-repeat,linear-gradient(#0d1217,#0d1217) right 0 bottom 0/1px 9px no-repeat}.ds-plate header{display:flex;align-items:center;gap:12px}.ds-plate .id{font:600 13px 'JetBrains Mono Variable',monospace;border:1px solid #0d1217;width:24px;height:24px;display:inline-grid;place-items:center}.ds-plate h3{margin:0;font-size:23px;font-weight:750;font-stretch:112%;line-height:1.1}.ds-plate.rs h3{color:#2337c6}.ds-plate.rs .id{background:#2337c6;border-color:#2337c6;color:#fff}.ds-plate .sub{margin:2px 0 8px;font-size:15px;color:#505b66}.ds-plate .map{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #0d1217;height:60px}.ds-plate .map i:nth-child(1){background:#fef0d9}.ds-plate .map i:nth-child(2){background:#fdcc8a}.ds-plate .map i:nth-child(3){background:#fc8d59}.ds-plate .map i:nth-child(4){background:#e34a33}.ds-plate .map i:nth-child(5){background:#b30000}.ds-plate .foot{margin-top:10px;padding-top:8px;border-top:1px solid #c3c9cf;display:flex;justify-content:space-between;font:12.5px 'JetBrains Mono Variable',monospace;color:#505b66}.ds-plate .foot b{color:#0d1217;font-weight:600}"
+    },
+    {
+      "name": "Metadata Strip",
+      "kind": "custom",
+      "description": "Ink-ruled definition list of scene metadata in mono; the R* value in ultramarine.",
+      "html": "<dl class=\"ds-meta\"><div><dt>Forecast made</dt><dd>2020-04-06</dd></div><div><dt>Horizon</dt><dd>28 days</dd></div><div><dt>Model</dt><dd class=\"rs\">R* · 5-seed ensemble</dd></div></dl>",
+      "css": ".ds-meta{display:flex;margin:0;border-top:1px solid #0d1217;border-bottom:1px solid #0d1217}.ds-meta>div{padding:7px 22px 7px 0;margin-right:22px;border-right:1px solid #c3c9cf}.ds-meta>div:last-child{border-right:0}.ds-meta dt{font:11.5px 'JetBrains Mono Variable',monospace;letter-spacing:.1em;text-transform:uppercase;color:#505b66}.ds-meta dd{margin:1px 0 0;font:600 15px 'JetBrains Mono Variable',monospace;color:#0d1217;white-space:nowrap}.ds-meta dd.rs{color:#2337c6}"
+    },
+    {
+      "name": "Index Table",
+      "kind": "custom",
+      "description": "Atlas index table: mono uppercase heads over a 1.5px ink rule, right-aligned tabular numbers, selected row in R* wash.",
+      "html": "<table class=\"ds-t\"><thead><tr><th>Horizon</th><th>R*</th><th>Pers</th></tr></thead><tbody><tr class=\"hl\"><td>28 d</td><td>0.604</td><td>0.526</td></tr><tr><td>42 d</td><td>0.576</td><td>0.470</td></tr></tbody></table>",
+      "css": ".ds-t{border-collapse:collapse;font:15.5px 'Archivo Variable',system-ui,sans-serif;color:#0d1217;min-width:280px}.ds-t th{text-align:right;font:500 12.5px 'JetBrains Mono Variable',monospace;letter-spacing:.06em;text-transform:uppercase;color:#505b66;padding:8px 12px;border-bottom:1.5px solid #0d1217}.ds-t th:first-child,.ds-t td:first-child{text-align:left}.ds-t td{text-align:right;padding:9px 12px;border-bottom:1px solid #c3c9cf;font-variant-numeric:tabular-nums}.ds-t tbody tr:hover td{background:#dfe3fb}.ds-t tr.hl td{background:#dfe3fb;font-weight:650}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Satellite Scene Atlas",
+    "overview": "**Creative North Star: \"The Satellite Scene Atlas\"**\n\nEvery forecast is an acquired scene filed in a remote-sensing atlas. The page is a cool grey atlas board under room light; on it sit white plates bounded by a single ink keyline, the scene plates carrying printer's crop marks at their corners. A black product-header band runs across the top like the masthead of an atlas sheet. Plates are lettered a, b, c and read side by side, never as a dashboard of cards: the model, the rule it must beat, and what was recorded.\n\nThe system is built for a projector with the lights on and a panel several metres back. Contrast is ink on white, type is large (17px body, 44px titles at desktop), and colour carries meaning, not decoration. Ultramarine marks R*. The warm OrRd risk classes are the only warm colour on a forecast plate. Everything else is ink, grey and white. Scene metadata (dates, horizons, grid, coordinates) is set in a monospace, so it reads like the header of a satellite product.\n\nDepth is printed, not lit. Where something rises (a callout, a tooltip, the model card) it casts a hard, unblurred offset shadow, like a sheet laid over another sheet.",
+    "keyCharacteristics": [
+      "A light atlas board with white plates, a 1px ink keyline and square corners.",
+      "Crop marks on scene plates; plates lettered a/b/c in a small ink-bordered box.",
+      "A black header band; the active tool tab is cut out of it in the board colour.",
+      "Archivo at expanded width for titles and figures, normal width for reading; JetBrains Mono for all metadata.",
+      "One reserved accent (ultramarine for R*) and one warm scale (risk classes).",
+      "One signature motion: a scan line sweeps each new scene."
+    ],
+    "rules": [
+      {
+        "name": "The Reserved Ultramarine Rule",
+        "body": "Full-strength ultramarine belongs to R*. Other models, including the other neural networks, are drawn in greys; persistence is ink. If a new element is blue, it must be R* or the focus ring.",
+        "section": "colors"
+      },
+      {
+        "name": "The Persistence Is Ink Rule",
+        "body": "The rule to beat is always drawn in ink: the black bar, the solid vertical line, the thick black series. The viewer learns one pairing, blue against black.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Means Risk Rule",
+        "body": "On a forecast plate and in the interface chrome, warm colour means locust risk (plus the caution wash for warnings). Input-anomaly fields are diverging scales with their own native warm ends (dry brown, warm temperature, risk increase) and are exempt; they are never placed in a risk legend.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Widths Rule",
+        "body": "Titles and figures are expanded; anything read as a sentence is normal width. Below 560px the title drops to normal width at 28px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Metadata Is Mono Rule",
+        "body": "If it is a date, a coordinate, a grid size, a count of seeds or a column head, set it in the mono. Prose stays in Archivo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed Depth Rule",
+        "body": "No blur radius, ever. If something must rise, offset a solid shadow down and right.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** read R* against persistence everywhere: put the ink persistence mark next to every ultramarine R* mark.",
+      "**Do** keep plates white with a 1px ink keyline and square corners; add crop marks only to scene plates (maps).",
+      "**Do** set dates, coordinates, grid sizes and table heads in JetBrains Mono with the slashed zero.",
+      "**Do** use expanded Archivo (125% titles, 112% plate titles and figures) and normal width for sentences.",
+      "**Do** draw unknown cells as hatched board grey and keep them out of any score or legend of risk.",
+      "**Do** give raised elements a hard offset shadow with no blur.",
+      "**Do** keep motion to the scan line, the 0.5s settle-in of a new screen and the 280ms ease between successive risk maps, all removed under reduced motion."
+    ],
+    "donts": [
+      "**Don't** use full-strength ultramarine for anything other than R* or the focus ring; other models are grey, persistence is ink.",
+      "**Don't** introduce warm colour into the interface chrome other than the risk classes and the caution wash.",
+      "**Don't** use blurred drop shadows, gradients on plates, or rounded card corners.",
+      "**Don't** set prose in the mono or metadata in Archivo.",
+      "**Don't** colour the recorded outcome with the risk scale; outcome has its own three tones."
+    ]
+  }
+}
