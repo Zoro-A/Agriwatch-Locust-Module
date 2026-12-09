@@ -9,8 +9,8 @@ export function Sparkline({ values, w = 120, h = 26 }) {
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       <line x1="0" x2={w} y1={h / 2} y2={h / 2} stroke="#dde2e8" strokeDasharray="2 3" />
-      <path d={d} fill="none" stroke="#14202b" strokeWidth="1.6" strokeLinejoin="round" />
-      <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r="2.8" fill="#1f5fbf" />
+      <path d={d} fill="none" stroke="#0d1217" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r="2.8" fill="#2337c6" />
     </svg>
   )
 }
@@ -21,7 +21,7 @@ export function ChannelStrip({ label, values, faint }) {
     <div className="spark-row">
       <span>{label}</span>
       <svg width="120" height="16" aria-hidden="true">
-        {values.map((v, i) => <rect key={i} x={i * 10} y="2" width="8" height="12" rx="1.5" fill={v ? (faint ? '#7cc4a9' : '#14202b') : '#eceff3'} />)}
+        {values.map((v, i) => <rect key={i} x={i * 10} y="2" width="8" height="12" rx="1.5" fill={v ? (faint ? '#7cc4a9' : '#0d1217') : '#eceff3'} />)}
       </svg>
       <b className="mono">{values.reduce((a, b) => a + b, 0)}/{values.length}</b>
     </div>

@@ -1,0 +1,6 @@
+unpacked/
+render/
+# third-party Slidesgo original (kept locally; build_deck.py reads structured.pptx)
+template_slidesgo.pptx
+# PowerPoint lock files
+~$*

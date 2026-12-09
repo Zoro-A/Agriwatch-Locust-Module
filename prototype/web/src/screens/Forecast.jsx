@@ -9,7 +9,7 @@ import { fmt, niceRange } from '../util.js'
 
 const OUT_NAME = ['unknown', 'survey: none', 'locust recorded']
 
-export default function Forecast({ meta, sel, setSel }) {
+export default function Forecast({ meta, results, sel, setSel }) {
   const g = meta.grid
   const M = meta.model.code
   const T = useMapTheme()
@@ -41,22 +41,56 @@ export default function Forecast({ meta, sel, setSel }) {
   const winLabel = st?.window ? niceRange(st.window[0], st.window[1]) : null
   const diff = st && st.pr_model != null ? st.pr_model - st.pr_persistence : null
   const chance = st && st.known ? st.pos / st.known : null
+  const decM = (results?.decision ?? []).find((r) => r.code === M && +r.h === meta.horizons[hz])
+  const decP = (results?.decision ?? []).find((r) => r.code === 'P' && +r.h === meta.horizons[hz])
+  const scanKey = `${sel.origin}-${sel.mode}-${hz}`
+  const flagged = Math.round((q / 100) * g.rows * g.cols)
 
   return (
     <div className="screen">
-      <div className="tool-title"><h1>Forecast</h1><p>Pick a date. The network reads the previous six months of satellite, climate and sighting maps and returns a risk map for each horizon.</p></div>
+      <header className="scene-head">
+        <div>
+          <h1>Desert locust risk, {meta.horizons[hz]} days ahead</h1>
+          <p>Pick a forecast date. {M} reads the previous six months of satellite, climate and sighting maps and returns a risk map for each horizon, read here against the persistence rule and what surveys later found.</p>
+        </div>
+        {decM && decP && (
+          <div className="study" aria-label="Rolling-origin test result">
+            <div className="k">2019–2020 test · {meta.horizons[hz]} d · pooled PR-AUC</div>
+            <div className="nums"><b>{fmt(decM.ens)}</b> <small>{M}</small> &nbsp;vs&nbsp; <em>{fmt(decP.mean)}</em> <small>persistence</small></div>
+          </div>
+        )}
+      </header>
+      <dl className="meta-strip">
+        <div><dt>Forecast made</dt><dd>{sel.origin}</dd></div>
+        <div><dt>Horizon</dt><dd>{meta.horizons[hz]} days</dd></div>
+        <div><dt>Target window</dt><dd>{winLabel ?? '–'}</dd></div>
+        <div><dt>Mode</dt><dd>{data?.mode === 'live' ? (data?.in_training ? 'Live · seen in training' : 'Live · after cut-off') : 'Replay · out of sample'}</dd></div>
+        <div><dt>Model</dt><dd className="rs">{M} · {meta.model.seeds.length}-seed ensemble</dd></div>
+        <div><dt>Grid</dt><dd>{g.rows} × {g.cols} @ {g.cell}°</dd></div>
+      </dl>
       <OriginBar meta={meta} sel={sel} setSel={setSel} info={data} />
 
       {err ? <div className="callout" style={{ marginTop: 20 }}><p><b>Could not load this forecast.</b> {err}</p></div> : (
         <>
+          <p className="readout" aria-live="polite">
+            {st?.known && diff != null ? <>
+              For {winLabel}, {M} scores <b className="rs">{fmt(st.pr_model, 2)}</b> PR-AUC and persistence <b>{fmt(st.pr_persistence, 2)}</b>; a random map would score <b>{fmt(chance, 2)}</b> ({st.pos} of {st.known} known cells had locust). {diff >= 0 ? `${M} is ahead on this date` : 'Persistence is ahead on this date'}.
+              {data?.mode === 'live' && data?.in_training && <span className="flag">not a fair test: date was in training</span>}
+            </> : st?.known ? <>For {winLabel}, surveys recorded {st.pos} locust cells among {st.known} known cells, so PR-AUC cannot be scored for this date alone.</>
+              : <>No survey outcome is recorded for this window yet: the maps are a prediction, not a result.</>}
+          </p>
+
           <div className="maps">
-            <MapCard title={`${M} forecast`} sub={`Risk of locust presence, ${meta.horizons[hz]} days ahead · click a cell`} loading={loading}>
+            <MapCard id="a" model scanKey={scanKey} title={`${M} forecast`} sub={`Risk of locust presence, ${meta.horizons[hz]} days ahead. Click a cell to inspect it.`} loading={loading}
+              foot={<><span>outlined: top <b>{q}%</b> ({flagged} cells)</span><span>{meta.model.seeds.length} seeds averaged</span></>}>
               {data ? <GridMap grid={g} values={risk} mask={grey ? out : null} flags={flagsC} selected={cell} onSelect={select} describe={describe} /> : <Skel />}
             </MapCard>
-            <MapCard title="Persistence rule" sub="Recent sightings only, no learning. Same map at every horizon." loading={loading}>
+            <MapCard id="b" scanKey={scanKey} title="Persistence rule" sub="Recent sightings only, no learning. The same map at every horizon." loading={loading}
+              foot={<><span>outlined: top <b>{q}%</b></span><span>the rule to beat</span></>}>
               {data ? <GridMap grid={g} values={pers} mask={grey ? out : null} flags={flagsP} selected={cell} onSelect={select} describe={describe} /> : <Skel />}
             </MapCard>
-            <MapCard title="Recorded outcome" sub={winLabel ? `What surveys found, ${winLabel}` : 'Not yet recorded'} loading={loading}>
+            <MapCard id="c" scanKey={scanKey} title="Recorded outcome" sub={winLabel ? `What surveys found, ${winLabel}.` : 'Not yet recorded.'} loading={loading}
+              foot={st?.known ? <><span><b>{st.known}</b> known cells</span><span><b>{st.pos}</b> with locust</span></> : <span>no survey records</span>}>
               {data && out ? <GridMap grid={g} values={out} kind="outcome" selected={cell} onSelect={select} describe={describe} /> : (
                 <div className="empty-map">
                   {data ? <div><div className="t">Nothing to compare yet</div><p>This window has not happened, or has no records. It is a prediction, not a result.</p></div> : <Skel />}
@@ -71,26 +105,6 @@ export default function Forecast({ meta, sel, setSel }) {
             <span><i className="sw" style={{ background: T.outcome[1] }} /> survey found none</span>
             <span><i className="sw" style={{ background: T.outcome[0], backgroundImage: 'repeating-linear-gradient(135deg, transparent 0 4px, rgba(110,125,145,.4) 4px 5px)' }} /> unknown, not scored</span>
             <label className="check-inline"><input type="checkbox" checked={grey} onChange={(e) => setGrey(e.target.checked)} disabled={!out} /> grey out unknown cells on the risk maps</label>
-          </div>
-
-          <div className="metrics" aria-live="polite">
-            <div className="metric">
-              <div className="eyebrow">{meta.horizons[hz]}-day forecast for</div>
-              <div className="v" style={{ fontSize: 26, marginTop: 4 }}>{winLabel ?? 'future window'}</div>
-              <div className="l">{st?.known ? <><b>{st.known}</b> known cells · <b>{st.pos}</b> with locust ({Math.round(chance * 100)}%)</> : 'no recorded outcome for this window'}</div>
-            </div>
-            <Score label={`${M} PR-AUC`} v={st?.pr_model} chance={chance} color="var(--accent)" />
-            <Score label="Persistence PR-AUC" v={st?.pr_persistence} chance={chance} color="var(--ink)" />
-            <div className="metric">
-              <div className="eyebrow">This forecast alone</div>
-              <div className="v" style={{ color: diff == null ? 'var(--ink-3)' : diff >= 0 ? 'var(--good)' : 'var(--accent-ink)' }}>
-                {diff == null ? '–' : `${diff >= 0 ? '+' : '−'}${Math.abs(diff).toFixed(2)}`}
-              </div>
-              <div className="l">
-                {diff == null ? 'needs both locust and non-locust cells' : diff >= 0 ? `${M} ahead of persistence` : `persistence ahead of ${M}`}
-                {data?.mode === 'live' && data?.in_training && diff != null && <> · <b>not a fair test:</b> this date was in the training data</>}
-              </div>
-            </div>
           </div>
 
           <div className="panels">
@@ -114,7 +128,7 @@ export default function Forecast({ meta, sel, setSel }) {
               <h3>Highest-risk cells</h3>
               <p className="sub">{meta.horizons[hz]}-day forecast. Click a row to inspect the cell.</p>
               <table className="t compact">
-                <thead><tr><th>#</th><th>Location</th><th>Conv</th><th>Pers</th><th>Found</th></tr></thead>
+                <thead><tr><th>#</th><th>Location</th><th>{M}</th><th>Pers</th><th>Found</th></tr></thead>
                 <tbody>
                   {top.map(({ r, c, v }, i) => (
                     <tr key={`${r}-${c}`} className={cell && cell.r === r && cell.c === c ? 'hl' : ''} onClick={() => select(r, c)} style={{ cursor: 'pointer' }}>
@@ -136,7 +150,7 @@ export default function Forecast({ meta, sel, setSel }) {
                 <>
                   <p className="sub mono" style={{ color: 'var(--ink)' }}>{cellLat(g, cell.r).toFixed(3)}°N, {cellLon(g, cell.c).toFixed(3)}°E · row {cell.r}, col {cell.c}</p>
                   <table className="t compact" style={{ marginTop: 6 }}>
-                    <thead><tr><th>Horizon</th><th>Conv</th><th>Pers</th><th>Found</th></tr></thead>
+                    <thead><tr><th>Horizon</th><th>{M}</th><th>Pers</th><th>Found</th></tr></thead>
                     <tbody>
                       {meta.horizons.map((h, j) => (
                         <tr key={h} className={j === hz ? 'hl' : ''}>
@@ -179,26 +193,17 @@ function CellSeries({ inputs, cell }) {
 
 const Skel = () => <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />
 
-function MapCard({ title, sub, loading, children }) {
+function MapCard({ id, model, title, sub, loading, foot, scanKey, children }) {
   return (
-    <section className={`mapcard${loading ? ' loading' : ''}`}>
-      <header><h3>{title}</h3></header>
+    <section className={`mapcard${loading ? ' loading' : ''}${model ? ' is-model' : ''}`} aria-label={title}>
+      <header><span className="plate-id" aria-hidden="true">{id}</span><h3>{title}</h3></header>
       <div className="mc-sub">{sub}</div>
-      {children}
-    </section>
-  )
-}
-
-function Score({ label, v, chance, color }) {
-  return (
-    <div className="metric">
-      <div className="eyebrow">{label}</div>
-      <div className="v">{v == null ? '–' : v.toFixed(2)}</div>
-      <div className="bar" style={{ position: 'relative' }}>
-        {v != null && <i style={{ width: `${v * 100}%`, background: color }} />}
-        {chance != null && <b style={{ position: 'absolute', left: `${chance * 100}%`, top: 0, bottom: 0, width: 2, background: 'var(--ink-3)' }} />}
+      <div style={{ position: 'relative' }}>
+        {children}
+        {!loading && scanKey && <i className="scan" key={scanKey} aria-hidden="true" />}
       </div>
-    </div>
+      {foot && <div className="plate-foot">{foot}</div>}
+    </section>
   )
 }
 

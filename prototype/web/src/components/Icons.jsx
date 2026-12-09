@@ -2,16 +2,16 @@ import React from 'react'
 
 export const Mark = ({ size = 40 }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" className="brand-mark" aria-hidden="true">
-    <rect width="40" height="40" rx="9" fill="#1f3342" stroke="rgba(233,238,245,.2)" />
-    <rect x="7" y="7" width="8" height="8" fill="#1f5fbf" />
-    <rect x="16" y="7" width="8" height="8" fill="#1f5fbf" />
-    <rect x="25" y="7" width="8" height="8" fill="#14202b" fillOpacity=".25" />
-    <rect x="7" y="16" width="8" height="8" fill="#14202b" fillOpacity=".25" />
-    <rect x="16" y="16" width="8" height="8" fill="#1f5fbf" />
-    <rect x="25" y="16" width="8" height="8" fill="#f08a24" />
-    <rect x="7" y="25" width="8" height="8" fill="#14202b" fillOpacity=".25" />
-    <rect x="16" y="25" width="8" height="8" fill="#14202b" fillOpacity=".25" />
-    <rect x="25" y="25" width="8" height="8" fill="#1f5fbf" fillOpacity=".7" />
+    <rect width="40" height="40" fill="#0d1217" stroke="#f2f4f6" strokeWidth="1.5" />
+    <rect x="7" y="7" width="8" height="8" fill="#a9b6ff" />
+    <rect x="16" y="7" width="8" height="8" fill="#a9b6ff" />
+    <rect x="25" y="7" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
+    <rect x="7" y="16" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
+    <rect x="16" y="16" width="8" height="8" fill="#a9b6ff" />
+    <rect x="25" y="16" width="8" height="8" fill="#fc8d59" />
+    <rect x="7" y="25" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
+    <rect x="16" y="25" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
+    <rect x="25" y="25" width="8" height="8" fill="#a9b6ff" fillOpacity=".7" />
   </svg>
 )
 
@@ -21,10 +21,10 @@ export const Info = (p) => (
   </svg>
 )
 export const Tick = (p) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16803c" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M4 12.5l5 5L20 6.5" /></svg>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#116534" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M4 12.5l5 5L20 6.5" /></svg>
 )
 export const Cross = (p) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#194fa0" strokeWidth="2.4" strokeLinecap="round" {...p}><path d="M6 6l12 12M18 6L6 18" /></svg>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1b2a9e" strokeWidth="2.4" strokeLinecap="round" {...p}><path d="M6 6l12 12M18 6L6 18" /></svg>
 )
 export const Dot = (p) => (
   <svg width="18" height="18" viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="4.5" fill="#5b6877" /></svg>

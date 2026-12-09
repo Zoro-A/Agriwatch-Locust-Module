@@ -39,7 +39,7 @@ export default function Backtest({ meta, sel, setSel, go }) {
               <h3>Score by forecast date</h3>
               <p className="sub">PR-AUC of each date’s map. Grey columns show how many known cells had locust, which is what a random map would score.</p>
               <TimeChart origins={H.origins} hover={hover} setHover={setHover} onOpen={open} />
-              <div className="legend"><span><i className="sw" style={{ background: '#1f5fbf' }} /> {M}</span><span><i className="sw" style={{ background: '#14202b' }} /> persistence</span><span><i className="sw" style={{ background: '#e3e7ec' }} /> share of known cells with locust</span></div>
+              <div className="legend"><span><i className="sw" style={{ background: '#2337c6' }} /> {M}</span><span><i className="sw" style={{ background: '#0d1217' }} /> persistence</span><span><i className="sw" style={{ background: '#dadee3' }} /> share of known cells with locust</span></div>
               <div className="chart-note" style={{ minHeight: 22 }}>
                 {hover != null ? (() => { const o = H.origins[hover]; return <><b style={{ color: 'var(--ink)' }}>{niceDate(o.origin)}</b> · {o.known} known cells, {o.pos} with locust · {M} {fmt(o.pr_model, 2)} · persistence {fmt(o.pr_persistence, 2)}</> })() : 'Hover a date for its numbers.'}
               </div>
@@ -49,7 +49,7 @@ export default function Backtest({ meta, sel, setSel, go }) {
               <h3>Survey less, find more?</h3>
               <p className="sub">Share of recorded locust cells captured when only the highest-risk part of the map is surveyed, pooled over all dates.</p>
               <GainChart curve={H.curve} label={M} />
-              <div className="legend"><span><i className="sw" style={{ background: '#1f5fbf' }} /> {M}</span><span><i className="sw" style={{ background: '#14202b' }} /> persistence</span><span><i className="sw" style={{ background: '#aab4c0' }} /> random</span></div>
+              <div className="legend"><span><i className="sw" style={{ background: '#2337c6' }} /> {M}</span><span><i className="sw" style={{ background: '#0d1217' }} /> persistence</span><span><i className="sw" style={{ background: '#9aa3ac' }} /> random</span></div>
             </section>
           </div>
 
@@ -88,21 +88,21 @@ function TimeChart({ origins, hover, setHover, onOpen }) {
   const Y = (v) => T + (1 - v) * (Ht - T - B)
   const path = (key) => origins.filter((o) => o[key] != null).map((o, i) => `${i ? 'L' : 'M'}${X(o.origin).toFixed(1)} ${Y(o[key]).toFixed(1)}`).join(' ')
   const bw = Math.max(5, (W - L - R) / origins.length * 0.7)
-  const months = origins.filter((o, i) => i === 0 || o.origin.slice(0, 7) !== origins[i - 1].origin.slice(0, 7) && ['01', '04', '07', '10'].includes(o.origin.slice(5, 7)))
+  const months = origins.filter((o, i) => i > 0 && o.origin.slice(0, 7) !== origins[i - 1].origin.slice(0, 7) && ['01', '04', '07', '10'].includes(o.origin.slice(5, 7)))
   return (
     <svg viewBox={`0 0 ${W} ${Ht}`} width="100%" role="img" aria-label="PR-AUC by forecast date">
       {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <g key={t}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#e3e7ec" /><text x={L - 7} y={Y(t) + 4} textAnchor="end" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{t.toFixed(2)}</text></g>
+        <g key={t}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#dadee3" /><text x={L - 7} y={Y(t) + 4} textAnchor="end" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">{t.toFixed(2)}</text></g>
       ))}
-      {origins.map((o, i) => <rect key={`b${i}`} x={X(o.origin) - bw / 2} y={Y(o.known ? o.pos / o.known : 0)} width={bw} height={Y(0) - Y(o.known ? o.pos / o.known : 0)} fill="#e3e7ec" opacity={hover === i ? 1 : 0.85} />)}
-      {months.map((o) => <text key={o.origin} x={X(o.origin)} y={Ht - 12} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{o.origin.slice(0, 7)}</text>)}
-      <path d={path('pr_persistence')} fill="none" stroke="#14202b" strokeWidth="2" />
-      <path d={path('pr_model')} fill="none" stroke="#1f5fbf" strokeWidth="2" />
+      {origins.map((o, i) => <rect key={`b${i}`} x={X(o.origin) - bw / 2} y={Y(o.known ? o.pos / o.known : 0)} width={bw} height={Y(0) - Y(o.known ? o.pos / o.known : 0)} fill="#dadee3" opacity={hover === i ? 1 : 0.85} />)}
+      {months.map((o) => <text key={o.origin} x={X(o.origin)} y={Ht - 12} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">{o.origin.slice(0, 7)}</text>)}
+      <path d={path('pr_persistence')} fill="none" stroke="#0d1217" strokeWidth="2" />
+      <path d={path('pr_model')} fill="none" stroke="#2337c6" strokeWidth="2" />
       {origins.map((o, i) => (
         <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => onOpen(o)} style={{ cursor: 'pointer' }}>
           <rect x={X(o.origin) - bw / 2 - 1} y={T} width={bw + 2} height={Ht - T - B} fill="transparent" />
-          {o.pr_persistence != null && <circle cx={X(o.origin)} cy={Y(o.pr_persistence)} r={hover === i ? 5 : 3} fill="#14202b" />}
-          {o.pr_model != null && <circle cx={X(o.origin)} cy={Y(o.pr_model)} r={hover === i ? 5.5 : 3.4} fill="#1f5fbf" />}
+          {o.pr_persistence != null && <circle cx={X(o.origin)} cy={Y(o.pr_persistence)} r={hover === i ? 5 : 3} fill="#0d1217" />}
+          {o.pr_model != null && <circle cx={X(o.origin)} cy={Y(o.pr_model)} r={hover === i ? 5.5 : 3.4} fill="#2337c6" />}
         </g>
       ))}
     </svg>
@@ -122,16 +122,16 @@ function GainChart({ curve, label }) {
         onMouseMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); const a = ((e.clientX - b.left) / b.width * W - L) / (W - L - R) * 100; setAt(Math.min(curve.area.length - 1, Math.max(0, Math.round(a / 5) - 1))) }}
         onMouseLeave={() => setAt(null)}>
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-          <g key={t}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#e3e7ec" /><text x={L - 7} y={Y(t) + 4} textAnchor="end" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{Math.round(t * 100)}%</text></g>
+          <g key={t}><line x1={L} x2={W - R} y1={Y(t)} y2={Y(t)} stroke="#dadee3" /><text x={L - 7} y={Y(t) + 4} textAnchor="end" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">{Math.round(t * 100)}%</text></g>
         ))}
-        {[0, 25, 50, 75, 100].map((a) => <text key={a} x={X(a)} y={Ht - 12} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">{a}%</text>)}
-        <text x={(L + W - R) / 2} y={Ht - 0} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#5b6877">share of known cells surveyed</text>
-        <line x1={X(0)} y1={Y(0)} x2={X(100)} y2={Y(1)} stroke="#aab4c0" strokeWidth="2" strokeDasharray="5 4" />
-        <path d={pts(curve.persistence)} fill="none" stroke="#14202b" strokeWidth="2.2" />
-        <path d={pts(curve.model)} fill="none" stroke="#1f5fbf" strokeWidth="2.2" />
-        <line x1={X(curve.area[i])} x2={X(curve.area[i])} y1={T} y2={Ht - B} stroke="#14202b" strokeWidth="1" strokeDasharray="3 3" />
-        <circle cx={X(curve.area[i])} cy={Y(curve.model[i] ?? 0)} r="4.5" fill="#1f5fbf" />
-        <circle cx={X(curve.area[i])} cy={Y(curve.persistence[i] ?? 0)} r="4.5" fill="#14202b" />
+        {[0, 25, 50, 75, 100].map((a) => <text key={a} x={X(a)} y={Ht - 12} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">{a}%</text>)}
+        <text x={(L + W - R) / 2} y={Ht - 0} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="12" fill="#505b66">share of known cells surveyed</text>
+        <line x1={X(0)} y1={Y(0)} x2={X(100)} y2={Y(1)} stroke="#9aa3ac" strokeWidth="2" strokeDasharray="5 4" />
+        <path d={pts(curve.persistence)} fill="none" stroke="#0d1217" strokeWidth="2.2" />
+        <path d={pts(curve.model)} fill="none" stroke="#2337c6" strokeWidth="2.2" />
+        <line x1={X(curve.area[i])} x2={X(curve.area[i])} y1={T} y2={Ht - B} stroke="#0d1217" strokeWidth="1" strokeDasharray="3 3" />
+        <circle cx={X(curve.area[i])} cy={Y(curve.model[i] ?? 0)} r="4.5" fill="#2337c6" />
+        <circle cx={X(curve.area[i])} cy={Y(curve.persistence[i] ?? 0)} r="4.5" fill="#0d1217" />
       </svg>
       <div className="chart-note">
         Survey the top <b style={{ color: 'var(--ink)' }}>{curve.area[i]}%</b>: {label} finds <b style={{ color: 'var(--accent-ink)' }}>{Math.round((curve.model[i] ?? 0) * 100)}%</b>,

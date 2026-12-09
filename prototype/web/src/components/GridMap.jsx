@@ -33,7 +33,7 @@ const REGIONS = [
   { name: 'Cholistan', lat: 28.35, lon: 71.9 },
   { name: 'Tharparkar', lat: 24.95, lon: 70.15 },
 ]
-const ML = 38, MB = 22, MT = 4, MR = 4
+const ML = 42, MB = 22, MT = 4, MR = 4
 
 /**
  * Canvas map of the 28x24 grid.
@@ -87,18 +87,22 @@ export default function GridMap({ grid, values, kind = 'risk', stops = RISK_STOP
     for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(ML, MT + r * cell); g.lineTo(ML + cols * cell, MT + r * cell); g.stroke() }
     for (let k = 0; k <= cols; k++) { g.beginPath(); g.moveTo(ML + k * cell, MT); g.lineTo(ML + k * cell, MT + rows * cell); g.stroke() }
     g.strokeStyle = T.frame; g.lineWidth = 1; g.strokeRect(ML + 0.5, MT + 0.5, cols * cell - 1, rows * cell - 1)
-    g.fillStyle = T.axis; g.font = '12px "JetBrains Mono Variable", monospace'
-    g.strokeStyle = 'rgba(233,238,245,0.4)'; g.lineWidth = 1
+    g.fillStyle = T.axis; g.font = '500 12px "JetBrains Mono Variable", monospace'
+    g.strokeStyle = T.frame; g.lineWidth = 1
+    const perDeg = cell / grid.cell
+    const stepLon = perDeg < 52 ? 2 : 1, stepLat = perDeg < 22 ? 2 : 1
     for (let lon = grid.lon[0]; lon <= grid.lon[1]; lon++) {
       const x = ML + ((lon - grid.lon[0]) / grid.cell) * cell
-      g.beginPath(); g.moveTo(x, MT + rows * cell); g.lineTo(x, MT + rows * cell + 4); g.stroke()
+      g.beginPath(); g.moveTo(x, MT + rows * cell); g.lineTo(x, MT + rows * cell + 5); g.stroke()
+      if ((lon - grid.lon[0]) % stepLon) continue
       g.textAlign = lon === grid.lon[1] ? 'right' : lon === grid.lon[0] ? 'left' : 'center'
       g.fillText(`${lon}°E`, x, H - 5)
     }
     g.textAlign = 'right'
     for (let lat = grid.lat[0]; lat <= grid.lat[1]; lat++) {
       const y = MT + ((grid.lat[1] - lat) / grid.cell) * cell
-      g.beginPath(); g.moveTo(ML - 4, y); g.lineTo(ML, y); g.stroke()
+      g.beginPath(); g.moveTo(ML - 5, y); g.lineTo(ML, y); g.stroke()
+      if ((lat - grid.lat[0]) % stepLat) continue
       g.fillText(`${lat}°N`, ML - 7, Math.min(Math.max(y + 3.5, MT + 9), MT + rows * cell - 2))
     }
     if (flags) {
@@ -115,7 +119,7 @@ export default function GridMap({ grid, values, kind = 'risk', stops = RISK_STOP
       })
     }
     if (regions) {
-      g.font = '600 12px "Inter Variable", sans-serif'; g.textAlign = 'center'
+      g.font = '700 13px "Archivo Variable", sans-serif'; g.textAlign = 'center'
       REGIONS.forEach((q) => {
         const x = ML + ((q.lon - grid.lon[0]) / grid.cell) * cell, y = MT + ((grid.lat[1] - q.lat) / grid.cell) * cell
         g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.strokeText(q.name, x, y)

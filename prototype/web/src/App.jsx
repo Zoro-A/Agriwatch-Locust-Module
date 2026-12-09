@@ -12,10 +12,10 @@ import Labels from './screens/Labels.jsx'
 const TOOLS = [
   { id: 'forecast', num: '1', label: 'Forecast', hint: 'Risk maps and alert planner', group: 'Run the model', C: Forecast },
   { id: 'inputs', num: '2', label: 'Inputs', hint: 'What the network sees', group: 'Run the model', C: Inputs },
-  { id: 'whatif', num: '3', label: 'What-if lab', hint: 'Edit inputs, re-run it', group: 'Run the model', C: WhatIf },
+  { id: 'whatif', num: '3', label: 'What-if lab', short: 'What-if', hint: 'Edit inputs, re-run it', group: 'Run the model', C: WhatIf },
   { id: 'backtest', num: '4', label: 'Backtest', hint: 'Scored against what happened', group: 'Check it', C: Backtest },
-  { id: 'models', num: '5', label: 'Model comparison', hint: 'Every model, one yardstick', group: 'Check it', C: Models },
-  { id: 'labels', num: '6', label: 'Labels & data', hint: 'Ground truth and coverage', group: 'Data', C: Labels },
+  { id: 'models', num: '5', label: 'Model comparison', short: 'Models', hint: 'Every model, one yardstick', group: 'Check it', C: Models },
+  { id: 'labels', num: '6', label: 'Labels & data', short: 'Labels', hint: 'Ground truth and coverage', group: 'Data', C: Labels },
 ]
 
 const fromHash = () => {
@@ -65,13 +65,13 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand">
-          <Mark />
+        <a className="brand" href="/" title="Back to the overview">
+          <Mark size={34} />
           <div>
             <div className="brand-name">AgriWatch</div>
-            <div className="brand-sub">Locust risk workbench</div>
+            <div className="brand-sub">Locust risk atlas · F26-061</div>
           </div>
-        </div>
+        </a>
         <nav aria-label="Tools">
           {groups.map((g) => (
             <div className="nav-group" key={g}>
@@ -80,39 +80,28 @@ export default function App() {
                 <button key={s.id} className={`nav-item${s.id === tool ? ' active' : ''}`} onClick={() => go(s.id)}
                   aria-current={s.id === tool ? 'page' : undefined} title={s.label}>
                   <span className="num">{s.num}</span>
-                  <span className="lbl">{s.label}<span className="hint">{s.hint}</span></span>
+                  <span className="lbl"><span className="full">{s.label}</span><span className="short">{s.short ?? s.label}</span><span className="hint">{s.hint}</span></span>
                 </button>
               ))}
             </div>
           ))}
         </nav>
         <div className="side-foot">
-          <div className="mapstyle" role="group" aria-label="Map style">
-            <div className="ms-head"><span>Map style</span><b>{THEMES[mt.id].name}</b></div>
-            <div className="ms-opts">
-              {THEME_ORDER.map((id) => (
-                <button key={id} aria-pressed={mt.id === id} title={THEMES[id].name} aria-label={`${THEMES[id].name} map style`}
-                  onClick={() => setMapTheme(id)} style={{ background: rampCss(THEMES[id].risk) }} />
-              ))}
-            </div>
-          </div>
           {meta && (
-            <button className="model-chip" onClick={() => setCard(true)} aria-haspopup="dialog">
-              <b>Final model · open card</b>
-              <div className="row"><span>Network</span><span>{meta.model.code} · {meta.model.seeds.length} seeds</span></div>
-              <div className="row"><span>Labels to</span><span>{meta.model.cutoff}</span></div>
-              <div className="row"><span>Grid</span><span>{meta.grid.rows}×{meta.grid.cols} · {meta.grid.cell}°</span></div>
+            <button className="model-chip" onClick={() => setCard(true)} aria-haspopup="dialog" title="Open the model card">
+              <b>{meta.model.code}</b>
+              <span>
+                <span className="row"><span>{meta.model.seeds.length}-seed ensemble · </span><span>labels to {meta.model.cutoff}</span></span>
+              </span>
             </button>
           )}
-          <span className="tag-research">Research prototype</span>
-          <div className="kbd-hint"><kbd>1</kbd>–<kbd>6</kbd> switch tool</div>
         </div>
       </aside>
       <main className="main">
         {error ? (
           <div className="screen" style={{ paddingTop: 80, maxWidth: 640 }}>
             <div className="eyebrow">Can't reach the model server</div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 38, margin: '10px 0 14px', letterSpacing: '-0.02em' }}>The locusts are quiet, and so is the server.</h1>
+            <h1 style={{ fontFamily: 'var(--font-display)', fontStretch: '112%', fontWeight: 750, fontSize: 38, margin: '10px 0 14px' }}>The locusts are quiet, and so is the server.</h1>
             <p className="prose">Start it from the project folder with <span className="code">python prototype/app.py</span>, then reload this page.</p>
             <p className="chart-note">{error}</p>
           </div>
@@ -126,6 +115,21 @@ export default function App() {
           <Active key={tool} meta={meta} results={results} sel={sel} setSel={setSel} go={go} />
         )}
       </main>
+      <footer className="colophon">
+        <div className="mapstyle" role="group" aria-label="Map style">
+          <span className="ms-head">Map style <b>{THEMES[mt.id].name}</b></span>
+          <div className="ms-opts">
+            {THEME_ORDER.map((id) => (
+              <button key={id} aria-pressed={mt.id === id} title={THEMES[id].name} aria-label={`${THEMES[id].name} map style`}
+                onClick={() => setMapTheme(id)} style={{ background: rampCss(THEMES[id].risk) }} />
+            ))}
+          </div>
+        </div>
+        {meta && <span>Grid <b>{meta.grid.rows} × {meta.grid.cols}</b> cells of {meta.grid.cell}° · 24–31°N, 68–74°E</span>}
+        <span>Sources: FAO Desert Locust records · MODIS MOD13Q1 · ERA5-Land</span>
+        <span><kbd>1</kbd>–<kbd>6</kbd> switch tool</span>
+        <span className="tag">Research prototype · not an operational warning</span>
+      </footer>
       {card && meta && <ModelCard meta={meta} results={results} onClose={() => setCard(false)} />}
     </div>
   )
