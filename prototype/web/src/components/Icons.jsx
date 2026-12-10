@@ -2,16 +2,9 @@ import React from 'react'
 
 export const Mark = ({ size = 40 }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" className="brand-mark" aria-hidden="true">
-    <rect width="40" height="40" fill="#0d1217" stroke="#f2f4f6" strokeWidth="1.5" />
-    <rect x="7" y="7" width="8" height="8" fill="#a9b6ff" />
-    <rect x="16" y="7" width="8" height="8" fill="#a9b6ff" />
-    <rect x="25" y="7" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
-    <rect x="7" y="16" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
-    <rect x="16" y="16" width="8" height="8" fill="#a9b6ff" />
-    <rect x="25" y="16" width="8" height="8" fill="#fc8d59" />
-    <rect x="7" y="25" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
-    <rect x="16" y="25" width="8" height="8" fill="#f2f4f6" fillOpacity=".18" />
-    <rect x="25" y="25" width="8" height="8" fill="#a9b6ff" fillOpacity=".7" />
+    <rect x="5" y="5" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" />
+    <rect x="15" y="15" width="10" height="10" fill="var(--accent-soft)" />
+    <path d="M15 5v30M25 5v30M5 15h30M5 25h30" stroke="currentColor" strokeWidth="1.7" />
   </svg>
 )
 

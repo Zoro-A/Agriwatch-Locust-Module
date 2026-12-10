@@ -45,7 +45,7 @@ export default function Labels({ meta, results, sel, setSel }) {
             <div className="legend" style={{ marginTop: 10, gap: 18 }}>
               <span><i className="sw" style={{ background: T.outcome[2] }} /> <b>{counts[2]}</b> positive</span>
               <span><i className="sw" style={{ background: T.outcome[1] }} /> <b>{counts[1]}</b> negative</span>
-              <span><i className="sw" style={{ background: T.outcome[0] }} /> <b>{counts[0]}</b> unknown ({pct(counts[0] / out.flat().length)})</span>
+              <span><i className="sw hatch" style={{ backgroundColor: T.outcome[0] }} /> <b>{counts[0]}</b> unknown ({pct(counts[0] / out.flat().length)})</span>
             </div>
           )}
         </section>
@@ -94,23 +94,25 @@ export default function Labels({ meta, results, sel, setSel }) {
             <button aria-pressed={target === 'breeding'} onClick={() => setTarget('breeding')}>Breeding only</button>
           </div>
         </div>
-        <table className="t compact">
-          <thead><tr><th>Block</th><th>Origins</th><th style={{ width: '40%', textAlign: 'left' }}>Known cell-samples</th><th>Positive</th><th>Negative</th><th>Positive share</th></tr></thead>
-          <tbody>
-            {rows.map((r) => {
-              const n = r.positive + r.negative
-              return (
-                <tr key={r.block}>
-                  <td>{BLOCK[r.block] || r.block}</td><td>{r.origins}</td>
-                  <td style={{ textAlign: 'left' }}>
-                    <div style={{ display: 'flex', height: 12, width: `${(n / maxN) * 100}%`, minWidth: 40, borderRadius: 3, overflow: 'hidden', background: T.outcome[1] }}><i style={{ width: `${(r.positive / n) * 100}%`, background: T.outcome[2] }} /></div>
-                  </td>
-                  <td>{r.positive.toLocaleString()}</td><td>{r.negative.toLocaleString()}</td><td>{pct(r.positive / n, 1)}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="scroll-tbl" tabIndex={0} aria-label="Class balance table">
+          <table className="t compact">
+            <thead><tr><th>Block</th><th>Origins</th><th style={{ width: '40%', textAlign: 'left' }}>Known cell-samples</th><th>Positive</th><th>Negative</th><th>Positive share</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const n = r.positive + r.negative
+                return (
+                  <tr key={r.block}>
+                    <td>{BLOCK[r.block] || r.block}</td><td>{r.origins}</td>
+                    <td style={{ textAlign: 'left' }}>
+                      <div style={{ display: 'flex', height: 12, width: `${(n / maxN) * 100}%`, minWidth: 40, borderRadius: 3, overflow: 'hidden', background: T.outcome[1] }}><i style={{ width: `${(r.positive / n) * 100}%`, background: T.outcome[2] }} /></div>
+                    </td>
+                    <td>{r.positive.toLocaleString()}</td><td>{r.negative.toLocaleString()}</td><td>{pct(r.positive / n, 1)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
         <p className="chart-note">Horizon 28 d. The share of known cells that are positive reflects where and when surveys were recorded, not the true locust rate, and it moves a lot between periods (about 12% in training, about 37% in the 2019–2020 rolling evaluation). Scores are always read against that period’s chance level.</p>
       </section>
     </div>

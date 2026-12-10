@@ -3,7 +3,7 @@ import { Pause, Play } from './Icons.jsx'
 import { niceDate } from '../util.js'
 
 /** Sticky control strip shared by the tools: forecast origin, replay/live mode, horizon. */
-export default function OriginBar({ meta, sel: sel0, setSel, info, horizon = true, lockMode = null }) {
+export default function OriginBar({ meta, sel: sel0, setSel, info, horizon = true, lockMode = null, targetWindow }) {
   const sel = lockMode ? { ...sel0, mode: lockMode } : sel0
   const lists = useMemo(() => ({
     replay: meta.origins.filter((o) => o.replay).map((o) => o.date),
@@ -32,25 +32,18 @@ export default function OriginBar({ meta, sel: sel0, setSel, info, horizon = tru
   }
 
   const cutIdx = list.findIndex((d) => d >= meta.model.cutoff)
-  const n = Math.max(list.length - 1, 1)
-  const at = (f) => `calc(11px + (100% - 22px) * ${f})`
   const fellBack = info && sel.mode === 'replay' && info.mode === 'live'
 
   return (
     <div className="originbar">
       <div className="studio-bar">
         <div className="origin-read">
-          <div className="eyebrow">Forecast made on</div>
+          <div className="eyebrow">Origin</div>
           <div className="d">{niceDate(sel.origin)}</div>
         </div>
         <div className="slider-wrap">
-          {list.length <= 140 && (
-            <div className="slider-ticks" aria-hidden="true">
-              {list.map((d, i) => <i key={d} className={sel.mode === 'replay' ? 'rep' : ''} style={{ left: at(i / n) }} />)}
-              {sel.mode === 'live' && cutIdx >= 0 && <i className="cut" style={{ left: at(cutIdx / n) }} />}
-            </div>
-          )}
           <input type="range" min={0} max={list.length - 1} value={idx} aria-label="Forecast origin"
+            aria-valuetext={niceDate(list[idx])}
             onChange={(e) => { setPlaying(false); setSel({ origin: list[+e.target.value] }) }} />
           <div className="slider-ends">
             <span>{niceDate(list[0])}</span>
@@ -58,7 +51,7 @@ export default function OriginBar({ meta, sel: sel0, setSel, info, horizon = tru
             <span>{niceDate(list[list.length - 1])}</span>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <div className="origin-actions">
           {sel.mode === 'replay' && (
             <button className="btn ghost" onClick={() => { if (!playing && idx >= list.length - 1) setSel({ origin: list[0] }); setPlaying((p) => !p) }}
               aria-label={playing ? 'Pause' : 'Play through 2019–2020'}>
@@ -69,20 +62,20 @@ export default function OriginBar({ meta, sel: sel0, setSel, info, horizon = tru
             <button aria-pressed={sel.mode === 'replay'} onClick={() => switchMode('replay')} title="Stored forecast from the rolling evaluation">Replay</button>
             <button aria-pressed={sel.mode === 'live'} onClick={() => switchMode('live')} title="Run the final trained network now">Live</button>
           </div>}
+          {lockMode && <span className="origin-mode">Live inference</span>}
         </div>
-      </div>
-      <div className="ctl-row">
         {horizon && (
-          <div className="seg" role="group" aria-label="Horizon">
-            {meta.horizons.map((h, j) => <button key={h} aria-pressed={sel.hz === j} onClick={() => setSel({ hz: j })}>{h} days ahead</button>)}
+          <div className="seg origin-horizons" role="group" aria-label="Horizon">
+            {meta.horizons.map((h, j) => <button key={h} aria-label={`${h} days ahead`} aria-pressed={sel.hz === j} onClick={() => setSel({ hz: j })}>{h}d</button>)}
           </div>
         )}
-        <span className="ctl-pills">
-          {sel.mode === 'replay' && !fellBack && <span className="pill good">Out-of-sample forecast</span>}
-          {fellBack && <span className="pill warn">No stored forecast for this date · showing live model</span>}
-          {(sel.mode === 'live' || fellBack) && info?.in_training && <span className="pill warn">Seen in training · flattering</span>}
-          {(sel.mode === 'live' || fellBack) && info && !info.in_training && <span className="pill dark">Final model · after cut-off</span>}
-        </span>
+        {targetWindow && <div className="origin-target"><span>Target window</span> <b>{targetWindow}</b></div>}
+      </div>
+      <div className="origin-status" aria-live="polite">
+        {sel.mode === 'replay' && info && !fellBack && <span>Replay · out-of-sample</span>}
+        {fellBack && <span className="pill warn">Stored forecast unavailable · showing Live</span>}
+        {(sel.mode === 'live' || fellBack) && info?.in_training && <span className="pill warn">Training-period example</span>}
+        {(sel.mode === 'live' || fellBack) && info && !info.in_training && <span>Final model · after cut-off</span>}
       </div>
     </div>
   )

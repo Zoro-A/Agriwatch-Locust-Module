@@ -33,7 +33,7 @@ const REGIONS = [
   { name: 'Cholistan', lat: 28.35, lon: 71.9 },
   { name: 'Tharparkar', lat: 24.95, lon: 70.15 },
 ]
-const ML = 42, MB = 22, MT = 4, MR = 4
+const ARROW_STEPS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
 
 /**
  * Canvas map of the 28x24 grid.
@@ -42,7 +42,7 @@ const ML = 42, MB = 22, MT = 4, MR = 4
  * flags: boolean grid outlined (alert cells). selected: {r,c}. markers: [{r,c}] drawn as dots.
  */
 export default function GridMap({ grid, values, kind = 'risk', stops = RISK_STOPS, vmax = 1, diverging = false, mask = null, flags = null,
-  selected = null, markers = null, regions = true, describe, onSelect, cursor }) {
+  selected = null, markers = null, regions = true, describe, onSelect, cursor, maxHeight = Infinity }) {
   const wrap = useRef(null), cv = useRef(null), shown = useRef(null), raf = useRef(0)
   const [w, setW] = useState(360)
   const [hover, setHover] = useState(null)
@@ -51,13 +51,16 @@ export default function GridMap({ grid, values, kind = 'risk', stops = RISK_STOP
   const rows = grid.rows, cols = grid.cols
 
   useEffect(() => {
-    const ro = new ResizeObserver(([e]) => setW(Math.max(220, Math.round(e.contentRect.width))))
+    const ro = new ResizeObserver(([e]) => setW(Math.max(72, Math.round(e.contentRect.width))))
     ro.observe(wrap.current)
     return () => ro.disconnect()
   }, [])
 
-  const cell = (w - ML - MR) / cols
-  const H = Math.round(cell * rows + MT + MB)
+  const compact = w < 220
+  const ML = compact ? 4 : 42, MB = compact ? 4 : 22, MT = 4, MR = 4
+  const cellWidth = (w - ML - MR) / cols
+  const cellHeight = Math.min(cellWidth, (maxHeight - MT - MB) / rows)
+  const H = Math.round(cellHeight * rows + MT + MB)
 
   function paint(vals, hov) {
     const c = cv.current, dpr = window.devicePixelRatio || 1
@@ -70,70 +73,74 @@ export default function GridMap({ grid, values, kind = 'risk', stops = RISK_STOP
     for (let r = 0; r < rows; r++) {
       for (let k = 0; k < cols; k++) {
         const v = vals ? vals[r][k] : null
-        const x = ML + k * cell, y = MT + r * cell
+        const x = ML + k * cellWidth, y = MT + r * cellHeight
         const unknown = (kind === 'outcome' && v === 0) || (kind === 'risk' && mask && mask[r][k] === 0)
         if (v == null) g.fillStyle = T.dark ? '#162330' : '#eceff3'
         else if (kind === 'outcome') g.fillStyle = T.outcome[v]
         else if (unknown) g.fillStyle = T.outcome[0]
         else g.fillStyle = colorAt(st0, diverging ? (v / vmax + 1) / 2 : v / vmax)
-        g.fillRect(x, y, cell + 0.4, cell + 0.4)
+        g.fillRect(x, y, cellWidth + 0.4, cellHeight + 0.4)
         if (unknown) {
           g.strokeStyle = 'rgba(110,125,145,0.28)'; g.lineWidth = 1
-          g.beginPath(); g.moveTo(x + 1, y + cell - 1); g.lineTo(x + cell - 1, y + 1); g.stroke()
+          g.beginPath(); g.moveTo(x + 1, y + cellHeight - 1); g.lineTo(x + cellWidth - 1, y + 1); g.stroke()
         }
       }
     }
     g.strokeStyle = T.grid; g.lineWidth = 0.6
-    for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(ML, MT + r * cell); g.lineTo(ML + cols * cell, MT + r * cell); g.stroke() }
-    for (let k = 0; k <= cols; k++) { g.beginPath(); g.moveTo(ML + k * cell, MT); g.lineTo(ML + k * cell, MT + rows * cell); g.stroke() }
-    g.strokeStyle = T.frame; g.lineWidth = 1; g.strokeRect(ML + 0.5, MT + 0.5, cols * cell - 1, rows * cell - 1)
+    for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(ML, MT + r * cellHeight); g.lineTo(ML + cols * cellWidth, MT + r * cellHeight); g.stroke() }
+    for (let k = 0; k <= cols; k++) { g.beginPath(); g.moveTo(ML + k * cellWidth, MT); g.lineTo(ML + k * cellWidth, MT + rows * cellHeight); g.stroke() }
+    g.strokeStyle = T.frame; g.lineWidth = 1; g.strokeRect(ML + 0.5, MT + 0.5, cols * cellWidth - 1, rows * cellHeight - 1)
+    if (!compact) paintAxes(g)
+    if (flags && !compact) {
+      for (const [col, lw] of (T.flag[1] ? [[T.flag[1], 3.6], [T.flag[0], 1.6]] : [[T.flag[0], 1.7]])) {
+        g.strokeStyle = col; g.lineWidth = lw
+        for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) if (flags[r][k]) g.strokeRect(ML + k * cellWidth + 1, MT + r * cellHeight + 1, Math.max(1, cellWidth - 2), Math.max(1, cellHeight - 2))
+      }
+    }
+    if (markers) {
+      markers.forEach((m) => {
+        const x = ML + (m.c + 0.5) * cellWidth, y = MT + (m.r + 0.5) * cellHeight
+        g.beginPath(); g.arc(x, y, Math.max(3.5, Math.min(cellWidth, cellHeight) * 0.28), 0, Math.PI * 2)
+        g.fillStyle = T.dark ? '#0e1721' : '#ffffff'; g.fill(); g.lineWidth = 2; g.strokeStyle = T.dark ? '#ffffff' : '#14202b'; g.stroke()
+      })
+    }
+    if (regions && !compact) {
+      g.font = '700 13px "Archivo Variable", sans-serif'; g.textAlign = 'center'
+      REGIONS.forEach((q) => {
+        const x = ML + ((q.lon - grid.lon[0]) / grid.cell) * cellWidth, y = MT + ((grid.lat[1] - q.lat) / grid.cell) * cellHeight
+        g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.strokeText(q.name, x, y)
+        g.fillStyle = T.label; g.fillText(q.name, x, y)
+      })
+    }
+    if (selected) {
+      const x = ML + selected.c * cellWidth, y = MT + selected.r * cellHeight
+      g.lineWidth = 4; g.strokeStyle = T.select[0]; g.strokeRect(x + 1, y + 1, Math.max(1, cellWidth - 2), Math.max(1, cellHeight - 2))
+      g.lineWidth = 2; g.strokeStyle = T.select[1]; g.strokeRect(x + 1, y + 1, Math.max(1, cellWidth - 2), Math.max(1, cellHeight - 2))
+    }
+    if (hov) {
+      g.strokeStyle = T.dark ? '#ffffff' : '#14202b'; g.lineWidth = 2
+      g.strokeRect(ML + hov.c * cellWidth + 1, MT + hov.r * cellHeight + 1, Math.max(1, cellWidth - 2), Math.max(1, cellHeight - 2))
+    }
+  }
+
+  function paintAxes(g) {
     g.fillStyle = T.axis; g.font = '500 12px "JetBrains Mono Variable", monospace'
     g.strokeStyle = T.frame; g.lineWidth = 1
-    const perDeg = cell / grid.cell
-    const stepLon = perDeg < 52 ? 2 : 1, stepLat = perDeg < 22 ? 2 : 1
+    const perDeg = cellWidth / grid.cell
+    const stepLon = perDeg < 52 ? 2 : 1, stepLat = cellHeight / grid.cell < 22 ? 2 : 1
     for (let lon = grid.lon[0]; lon <= grid.lon[1]; lon++) {
-      const x = ML + ((lon - grid.lon[0]) / grid.cell) * cell
-      g.beginPath(); g.moveTo(x, MT + rows * cell); g.lineTo(x, MT + rows * cell + 5); g.stroke()
+      const x = ML + ((lon - grid.lon[0]) / grid.cell) * cellWidth
+      g.beginPath(); g.moveTo(x, MT + rows * cellHeight); g.lineTo(x, MT + rows * cellHeight + 5); g.stroke()
       if ((lon - grid.lon[0]) % stepLon) continue
       g.textAlign = lon === grid.lon[1] ? 'right' : lon === grid.lon[0] ? 'left' : 'center'
       g.fillText(`${lon}°E`, x, H - 5)
     }
     g.textAlign = 'right'
     for (let lat = grid.lat[0]; lat <= grid.lat[1]; lat++) {
-      const y = MT + ((grid.lat[1] - lat) / grid.cell) * cell
+      const y = MT + ((grid.lat[1] - lat) / grid.cell) * cellHeight
       g.beginPath(); g.moveTo(ML - 5, y); g.lineTo(ML, y); g.stroke()
       if ((lat - grid.lat[0]) % stepLat) continue
-      g.fillText(`${lat}°N`, ML - 7, Math.min(Math.max(y + 3.5, MT + 9), MT + rows * cell - 2))
-    }
-    if (flags) {
-      for (const [col, lw] of (T.flag[1] ? [[T.flag[1], 3.6], [T.flag[0], 1.6]] : [[T.flag[0], 1.7]])) {
-        g.strokeStyle = col; g.lineWidth = lw
-        for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) if (flags[r][k]) g.strokeRect(ML + k * cell + 1, MT + r * cell + 1, cell - 2, cell - 2)
-      }
-    }
-    if (markers) {
-      markers.forEach((m) => {
-        const x = ML + (m.c + 0.5) * cell, y = MT + (m.r + 0.5) * cell
-        g.beginPath(); g.arc(x, y, Math.max(3.5, cell * 0.28), 0, Math.PI * 2)
-        g.fillStyle = T.dark ? '#0e1721' : '#ffffff'; g.fill(); g.lineWidth = 2; g.strokeStyle = T.dark ? '#ffffff' : '#14202b'; g.stroke()
-      })
-    }
-    if (regions) {
-      g.font = '700 13px "Archivo Variable", sans-serif'; g.textAlign = 'center'
-      REGIONS.forEach((q) => {
-        const x = ML + ((q.lon - grid.lon[0]) / grid.cell) * cell, y = MT + ((grid.lat[1] - q.lat) / grid.cell) * cell
-        g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.strokeText(q.name, x, y)
-        g.fillStyle = T.label; g.fillText(q.name, x, y)
-      })
-    }
-    if (selected) {
-      const x = ML + selected.c * cell, y = MT + selected.r * cell
-      g.lineWidth = 4; g.strokeStyle = T.select[0]; g.strokeRect(x + 1, y + 1, cell - 2, cell - 2)
-      g.lineWidth = 2; g.strokeStyle = T.select[1]; g.strokeRect(x + 1, y + 1, cell - 2, cell - 2)
-    }
-    if (hov) {
-      g.strokeStyle = T.dark ? '#ffffff' : '#14202b'; g.lineWidth = 2
-      g.strokeRect(ML + hov.c * cell + 1, MT + hov.r * cell + 1, cell - 2, cell - 2)
+      g.fillText(`${lat}°N`, ML - 7, Math.min(Math.max(y + 3.5, MT + 9), MT + rows * cellHeight - 2))
     }
   }
 
@@ -154,21 +161,38 @@ export default function GridMap({ grid, values, kind = 'risk', stops = RISK_STOP
     return () => cancelAnimationFrame(raf.current)
   }, [values])
 
-  useEffect(() => { paint(shown.current || values, hover) }, [hover, mask, w, kind, stops, vmax, flags, selected, markers, T.id])
+  useEffect(() => { paint(shown.current || values, hover) }, [hover, mask, w, kind, stops, vmax, flags, selected, markers, maxHeight, T.id])
 
   function locate(e) {
     const b = cv.current.getBoundingClientRect()
     const x = e.clientX - b.left - ML, y = e.clientY - b.top - MT
-    const c = Math.floor(x / cell), r = Math.floor(y / cell)
+    const c = Math.floor(x / cellWidth), r = Math.floor(y / cellHeight)
     return r >= 0 && r < rows && c >= 0 && c < cols ? { r, c, px: e.clientX - b.left, py: e.clientY - b.top } : null
+  }
+
+  function navigate(event) {
+    const current = hover ?? selected ?? { r: Math.floor(rows / 2), c: Math.floor(cols / 2) }
+    const move = ARROW_STEPS[event.key]
+    if (move) {
+      event.preventDefault()
+      const r = Math.max(0, Math.min(rows - 1, current.r + move[0]))
+      const c = Math.max(0, Math.min(cols - 1, current.c + move[1]))
+      setHover({ r, c, px: ML + (c + 0.5) * cellWidth, py: MT + (r + 0.5) * cellHeight })
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onSelect(current.r, current.c)
+    }
   }
 
   return (
     <div ref={wrap} className="mapcanvas" onMouseMove={(e) => setHover(locate(e))} onMouseLeave={() => setHover(null)}
+      tabIndex={onSelect ? 0 : undefined} role={onSelect ? 'group' : undefined}
+      aria-label={onSelect ? 'Grid cells. Use arrow keys to move and Enter to activate a cell.' : undefined}
+      onKeyDown={onSelect ? navigate : undefined} onBlur={() => setHover(null)}
       onClick={(e) => { const l = locate(e); if (l && onSelect) onSelect(l.r, l.c) }} style={{ cursor: onSelect ? cursor || 'pointer' : 'default' }}>
       <canvas ref={cv} style={{ width: w, height: H }} role="img" aria-label="Grid map" />
       {hover && describe && values && (
-        <div className="tip" style={{ left: Math.min(hover.px, w - 210), top: hover.py }}>{describe(hover.r, hover.c)}</div>
+        <div className="tip" style={{ left: Math.max(0, Math.min(hover.px, w - 210)), top: hover.py }}>{describe(hover.r, hover.c)}</div>
       )}
     </div>
   )

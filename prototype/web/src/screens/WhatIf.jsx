@@ -86,7 +86,7 @@ export default function WhatIf({ meta, sel, setSel }) {
 
   return (
     <div className="screen">
-      <div className="tool-title"><h1>What-if lab</h1><p>Edit the inputs the network receives, or report new sightings, and watch the same trained model respond. This shows what the model is sensitive to, not what causes outbreaks.</p></div>
+      <div className="tool-title"><h1>What-if lab</h1><p>Explore model sensitivity by editing environmental inputs or adding hypothetical sightings.</p></div>
       <OriginBar meta={meta} sel={sel} setSel={setSel} info={fc.data} lockMode="live" />
 
       <div className="lab-grid">
@@ -128,47 +128,52 @@ export default function WhatIf({ meta, sel, setSel }) {
           {sights.length > 0 && <button className="btn ghost sm" onClick={() => setSights([])}>Clear sightings</button>}
         </aside>
 
-        <div style={{ minWidth: 0 }}>
-          <RiskLegend />
+        <div className="lab-results" aria-busy={busy}>
           {err ? <div className="callout"><p><b>Could not run the model.</b> {err}</p></div> : (
-            <div className="maps two-up">
-              <section className={`mapcard${busy ? ' loading' : ''}`}>
-                <header><h3>Real inputs</h3></header>
-                <div className="mc-sub">The final network on the actual data, {meta.horizons[hz]} days ahead.</div>
-                {res ? <GridMap grid={g} values={res.base[hz]} selected={cell} onSelect={onPick} cursor={tool === 'sighting' ? 'crosshair' : 'pointer'} describe={describe('base')} /> : <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />}
-              </section>
-              <section className={`mapcard${busy ? ' loading' : ''}`}>
-                <header><h3>Edited inputs</h3></header>
-                <div className="mc-sub">{edited ? 'Same network, your edits applied.' : 'No edits yet, so this equals the real inputs.'}</div>
-                {res ? <GridMap grid={g} values={res.edited[hz]} selected={cell} flags={patchFlags} markers={sights} onSelect={onPick} cursor={tool === 'sighting' ? 'crosshair' : 'pointer'} describe={describe('edited')} /> : <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />}
-              </section>
-              <section className={`mapcard${busy ? ' loading' : ''}`} style={{ gridColumn: '1 / -1' }}>
-                <header><h3>Change in risk</h3><span className="mono" style={{ fontSize: 13, color: 'var(--ink-3)' }}>edited − real</span></header>
-                <div className="change-row">
-                  <div style={{ maxWidth: 420, flex: '0 0 auto', width: '46%' }}>
-                    {res ? <GridMap grid={g} values={delta} kind="field" stops={CHANGE_STOPS} vmax={dmax} diverging onSelect={onPick} describe={describe('change')} regions={false} /> : <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />}
-                    <div className="legend" style={{ marginTop: 8, gap: 10 }}>
-                      <span className="mono" style={{ fontSize: 12.5 }}>−{dmax.toFixed(2)}</span><span style={{ width: 150, height: 10, borderRadius: 5, border: '1px solid rgba(0,0,0,.14)', background: rampCss(adaptStops(CHANGE_STOPS, T)) }} /><span className="mono" style={{ fontSize: 12.5 }}>+{dmax.toFixed(2)}</span>
-                    </div>
+            <>
+              <div className="maps lab-maps">
+                <section className={`mapcard${busy ? ' loading' : ''}`}>
+                  <header><h3>Real inputs</h3></header>
+                  <div className="mc-sub">{meta.horizons[hz]} days ahead</div>
+                  {res ? <GridMap grid={g} values={res.base[hz]} selected={cell} onSelect={onPick} cursor={tool === 'sighting' ? 'crosshair' : 'pointer'} describe={describe('base')} /> : <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />}
+                </section>
+                <section className={`mapcard${busy ? ' loading' : ''}`}>
+                  <header><h3>Edited inputs</h3></header>
+                  <div className="mc-sub">{edited ? 'Hypothetical conditions' : 'Same as real inputs'}</div>
+                  {res ? <GridMap grid={g} values={res.edited[hz]} selected={cell} flags={patchFlags} markers={sights} onSelect={onPick} cursor={tool === 'sighting' ? 'crosshair' : 'pointer'} describe={describe('edited')} /> : <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />}
+                </section>
+                <section className={`mapcard${busy ? ' loading' : ''}`}>
+                  <header><h3>Change in risk</h3></header>
+                  <div className="mc-sub">Edited minus real</div>
+                  {res ? <GridMap grid={g} values={delta} kind="field" stops={CHANGE_STOPS} vmax={dmax} diverging selected={cell} onSelect={onPick} describe={describe('change')} regions={false} /> : <div className="skeleton" style={{ aspectRatio: '24 / 28' }} />}
+                  <div className="legend lab-delta-legend" aria-label="Risk change scale">
+                    <span>−{dmax.toFixed(2)}</span><i style={{ background: rampCss(adaptStops(CHANGE_STOPS, T)) }} /><span>+{dmax.toFixed(2)}</span>
                   </div>
-                  <div style={{ flex: 1, minWidth: 260 }}>
-                    <table className="t compact">
-                      <thead><tr><th>Horizon</th><th>Mean risk</th><th>Largest change</th></tr></thead>
-                      <tbody>
-                        {(res?.summary || []).map((s, j) => (
-                          <tr key={s.h} className={j === hz ? 'hl' : ''} onClick={() => setSel({ hz: j, cell: { r: s.at[0], c: s.at[1] } })} style={{ cursor: 'pointer' }} title="Click to inspect that cell">
-                            <td>{s.h} d</td>
-                            <td>{fmt(s.mean_before, 3)} → {fmt(s.mean_after, 3)}</td>
-                            <td>{s.max_change >= 0 ? '+' : ''}{fmt(s.max_change, 2)} <span className="mono" style={{ fontSize: 12.5, color: 'var(--ink-3)' }}>@ {cellLat(g, s.at[0]).toFixed(1)}°N {cellLon(g, s.at[1]).toFixed(1)}°E</span></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <p className="chart-note">The model was trained on real histories. Large, uniform, or unrealistic edits push it outside what it has seen, so read the response as sensitivity, not as cause and effect.</p>
-                  </div>
+                </section>
+              </div>
+              <RiskLegend />
+              <section className="panel">
+                <div className="lab-head"><h3>Model response across horizons</h3><span role="status">{busy ? 'Updating forecast…' : ''}</span></div>
+                <div className="scroll-tbl">
+                  <table className="t compact">
+                    <thead><tr><th>Horizon</th><th>Mean risk before → after</th><th>Largest change</th><th>Location</th></tr></thead>
+                    <tbody>
+                      {(res?.summary ?? []).map((s, j) => (
+                        <tr key={s.h} className={j === hz ? 'hl' : ''}>
+                          <td>{s.h} d</td>
+                          <td>{fmt(s.mean_before)} → {fmt(s.mean_after)}</td>
+                          <td>{s.max_change >= 0 ? '+' : ''}{fmt(s.max_change, 2)}</td>
+                          <td><button className="btn ghost sm" onClick={() => setSel({ hz: j, cell: { r: s.at[0], c: s.at[1] } })}>
+                            {cellLat(g, s.at[0]).toFixed(2)}°N {cellLon(g, s.at[1]).toFixed(2)}°E
+                          </button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
+                <p className="chart-note">Read these changes as the response of the trained model to the inputs you edited.</p>
               </section>
-            </div>
+            </>
           )}
         </div>
       </div>

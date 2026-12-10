@@ -6,8 +6,6 @@
 
 .originbar { position: sticky; top: var(--band-h); z-index: 20; margin-top: 14px; padding: 10px 0 12px; background: linear-gradient(var(--plate) 88%, rgba(230,233,236,0)); }
 .ctl-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
-.originbar .ctl-row { margin-top: 12px; }
-.ctl-pills { margin-left: auto; display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .check-inline { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); cursor: pointer; }
 .check-inline input { accent-color: #0d1217; width: 16px; height: 16px; }
 
@@ -49,7 +47,6 @@ table.compact tbody tr:hover td { background: var(--accent-soft); }
 .chlist .nm { font-size: 16px; font-weight: 600; }
 .chlist .divider { height: 1px; background: var(--line-2); margin: 6px 4px; }
 .chnote { font-size: 13.5px; color: var(--ink-3); padding: 8px 12px; line-height: 1.4; }
-.side-col { display: flex; flex-direction: column; }
 .film { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 12px; }
 .mini { padding: 0; border: 2px solid transparent; background: none; line-height: 0; cursor: pointer; }
 .mini:disabled { cursor: default; }
@@ -69,9 +66,6 @@ table.compact tbody tr:hover td { background: var(--accent-soft); }
 .slide b { text-align: right; color: var(--ink); font-weight: 500; font-size: 13px; }
 .row2 { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 14.5px; color: var(--ink-2); }
 .row2 select { font: inherit; padding: 4px 8px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); margin-left: 4px; }
-.maps.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
-.change-row > div:first-child { min-width: 0; }
-.change-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
 
 .scroll-tbl { max-height: 360px; overflow: auto; margin-top: 4px; }
 .scroll-tbl thead th { position: sticky; top: 0; background: var(--card); }
@@ -88,17 +82,7 @@ table.compact tbody tr:hover td { background: var(--accent-soft); }
   .inputs-grid, .lab-grid, .two-col { grid-template-columns: 1fr; }
   .lab-controls { position: static; }
   .panels { grid-template-columns: 1fr; }
-  .maps.two-up { grid-template-columns: 1fr; }
 }
-
-/* Map style switcher (sidebar) */
-.mapstyle { margin-bottom: 14px; }
-.ms-head { font-size: 12.5px; color: var(--ink-3); }
-.ms-head b { color: var(--ink); font-weight: 600; }
-.ms-opts { display: grid; grid-template-columns: repeat(4, 42px); gap: 6px; }
-.ms-opts button { height: 18px; border: 1px solid var(--line-2); padding: 0; transition: transform 0.15s var(--ease), border-color 0.15s; }
-.ms-opts button:hover { transform: translateY(-1px); }
-.ms-opts button[aria-pressed='true'] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 
 /* Risk legend */
 .risk-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 18px; font-size: 15.5px; color: var(--ink-2); }

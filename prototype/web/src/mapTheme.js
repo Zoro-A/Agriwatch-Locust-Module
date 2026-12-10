@@ -26,6 +26,27 @@ const COMMON = {
 }
 
 export const THEMES = {
+  atlas: {
+    ...COMMON, name: 'Atlas teal', bg: '#fffefa', frame: '#171a16', grid: 'rgba(27,49,40,0.14)',
+    bins: binLabels(['#fff8b6', '#9ed4cd', '#398d8a', '#144c4a', '#101511']),
+    risk: stepStops(BREAKS, ['#fff8b6', '#9ed4cd', '#398d8a', '#144c4a', '#101511']),
+    pos: [[0, '#f9f7ea'], [0.25, '#9ed4cd'], [0.65, '#398d8a'], [1, '#144c4a']],
+    outcome: { 0: '#f1efe4', 1: '#fff8b6', 2: '#101511' },
+    flag: ['#a3271a', '#fffefa'],
+  },
+  forest: {
+    ...COMMON, name: 'Forest', bg: '#fffefa', grid: 'rgba(31,75,64,0.15)',
+    risk: [[0, '#eff6ee'], [0.25, '#b9d9cc'], [0.5, '#62a993'], [0.75, '#166d56'], [1, '#00382b']],
+    pos: [[0, '#eff6ee'], [0.35, '#b9d9cc'], [0.65, '#62a993'], [1, '#00382b']],
+    outcome: { 0: '#f5f8f3', 1: '#c3ded2', 2: '#0a614b' },
+  },
+  olive: {
+    ...COMMON, name: 'Olive', grid: 'rgba(79,88,28,0.13)',
+    risk: [[0, '#fffedb'], [0.25, '#f1efad'], [0.5, '#cdd569'], [0.75, '#96ac36'], [1, '#576e0d']],
+    pos: [[0, '#faf8ef'], [0.3, '#dbba9d'], [0.65, '#ac5939'], [1, '#49160a']],
+    outcome: { 0: '#fafaf4', 1: '#bac6b4', 2: '#481106' },
+    flag: ['#133f33', null],
+  },
   classes: {
     ...COMMON, name: 'Risk classes', bins: binLabels(OR), risk: stepStops(BREAKS, OR),
     pos: [[0, '#fff8dc'], [0.15, '#fde08b'], [0.5, '#e0521e'], [1, '#4a0a12']],
@@ -49,7 +70,7 @@ export const THEMES = {
     flag: ['#d7301f', null],
   },
 }
-export const THEME_ORDER = ['classes', 'heat', 'blues', 'grey']
+export const THEME_ORDER = ['atlas', 'forest', 'olive', 'classes', 'heat', 'blues', 'grey']
 
 // The demo always opens on the YlOrRd risk classes; other styles last only for the current page load.
 let current = 'classes'

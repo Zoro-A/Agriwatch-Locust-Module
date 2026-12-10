@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { fetchMeta, fetchResults } from './api.js'
 import { Mark } from './components/Icons.jsx'
-import { THEMES, THEME_ORDER, rampCss, setMapTheme, useMapTheme } from './mapTheme.js'
+import LayoutPicker from './components/LayoutPicker.jsx'
+import { THEMES, THEME_ORDER, setMapTheme, useMapTheme } from './mapTheme.js'
 import Forecast from './screens/Forecast.jsx'
 import Inputs from './screens/Inputs.jsx'
 import WhatIf from './screens/WhatIf.jsx'
@@ -64,7 +65,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <aside className="side">
+      <header className="side atlas-topbar">
         <a className="brand" href="/" title="Back to the overview">
           <Mark size={34} />
           <div>
@@ -87,21 +88,22 @@ export default function App() {
           ))}
         </nav>
         <div className="side-foot">
+          <LayoutPicker />
+          <label className="atlas-layout">
+            <span>Palette</span>
+            <select aria-label="Map palette" value={mt.id} onChange={(event) => setMapTheme(event.target.value)}>
+              {THEME_ORDER.map((id) => <option key={id} value={id}>{THEMES[id].name}</option>)}
+            </select>
+          </label>
           {meta && (
-            <button className="model-chip" onClick={() => setCard(true)} aria-haspopup="dialog" title="Open the model card">
-              <b>{meta.model.code}</b>
-              <span>
-                <span className="row"><span>{meta.model.seeds.length}-seed ensemble · </span><span>labels to {meta.model.cutoff}</span></span>
-              </span>
-            </button>
+            <button className="model-chip" onClick={() => setCard(true)} aria-haspopup="dialog">Model card</button>
           )}
         </div>
-      </aside>
+      </header>
       <main className="main">
         {error ? (
           <div className="screen" style={{ paddingTop: 80, maxWidth: 640 }}>
-            <div className="eyebrow">Can't reach the model server</div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontStretch: '112%', fontWeight: 750, fontSize: 38, margin: '10px 0 14px' }}>The locusts are quiet, and so is the server.</h1>
+            <h1>Can't reach the model server</h1>
             <p className="prose">Start it from the project folder with <span className="code">python prototype/app.py</span>, then reload this page.</p>
             <p className="chart-note">{error}</p>
           </div>
@@ -116,19 +118,10 @@ export default function App() {
         )}
       </main>
       <footer className="colophon">
-        <div className="mapstyle" role="group" aria-label="Map style">
-          <span className="ms-head">Map style <b>{THEMES[mt.id].name}</b></span>
-          <div className="ms-opts">
-            {THEME_ORDER.map((id) => (
-              <button key={id} aria-pressed={mt.id === id} title={THEMES[id].name} aria-label={`${THEMES[id].name} map style`}
-                onClick={() => setMapTheme(id)} style={{ background: rampCss(THEMES[id].risk) }} />
-            ))}
-          </div>
-        </div>
         {meta && <span>Grid <b>{meta.grid.rows} × {meta.grid.cols}</b> cells of {meta.grid.cell}° · 24–31°N, 68–74°E</span>}
         <span>Sources: FAO Desert Locust records · MODIS MOD13Q1 · ERA5-Land</span>
         <span><kbd>1</kbd>–<kbd>6</kbd> switch tool</span>
-        <span className="tag">Research prototype · not an operational warning</span>
+        <span className="tag">Research use only</span>
       </footer>
       {card && meta && <ModelCard meta={meta} results={results} onClose={() => setCard(false)} />}
     </div>

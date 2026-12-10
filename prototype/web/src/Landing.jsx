@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { fetchForecast, fetchMeta, fetchResults } from './api.js'
 import { Mark, Tick } from './components/Icons.jsx'
 import GridMap from './components/GridMap.jsx'
 import RiskLegend from './components/RiskLegend.jsx'
+import LayoutPicker from './components/LayoutPicker.jsx'
 import { useMapTheme } from './mapTheme.js'
 import { captured, topFlags } from './hooks.js'
 import { fmt, niceDate, niceRange } from './util.js'
@@ -51,47 +52,49 @@ export default function Landing() {
           <Mark size={34} />
           <div>
             <div className="brand-name">AgriWatch</div>
-            <div className="brand-sub">Locust module · F26-061</div>
+            <div className="brand-sub">FAST NUCES Lahore · F26-061</div>
           </div>
         </a>
+        <span className="lp-folio-title">Desert locust forecasting atlas</span>
         <nav className="lp-nav" aria-label="Sections">
           <a href="#story">How it forecasts</a>
           <a href="#test">How it was tested</a>
           <a href="#results">Results</a>
           <a href="#limits">Limits</a>
         </nav>
-        <a className="lp-band-cta" href={APP}>Open the forecast <span aria-hidden="true">→</span></a>
+        <div className="lp-band-actions">
+          <LayoutPicker />
+          <a className="lp-band-cta" href={APP}>Open the forecast <span aria-hidden="true">↗</span></a>
+        </div>
       </header>
 
       <main>
         <section className="lp-hero">
+          <div className="lp-hero-heading">
+            <p className="lp-kicker">A desert locust forecasting atlas</p>
+            <h1 className="lp-masthead" aria-label="AgriWatch"><span>Agri</span><span>Watch</span></h1>
+            <h1 className="lp-minimal-title">An interactive desert locust forecasting atlas</h1>
+          </div>
           <div className="lp-hero-copy">
-            <p className="lp-kicker">FAST NUCES Lahore · Final-year project F26-061 · Locust module</p>
-            <h1>Where desert locusts are likely to be, 28 to 56&nbsp;days ahead.</h1>
             <p className="lp-lede">
-              AgriWatch forecasts desert-locust presence risk over Cholistan, Tharparkar and the Rajasthan margin, cell by cell,
-              on a grid of 672 squares a quarter of a degree wide. Its model, <b className="rs">R*</b>, starts from where locusts were
-              last seen and learns how that picture changes, from six months of satellite, climate and survey maps.
-            </p>
-            <p className="readout lp-result">
-              {rs28 && p28 ? <>Tested once on the 2019–2020 outbreak, R* scored <b className="rs">{fmt(rs28.ens)}</b> PR-AUC at 28 days
-                against <b>{fmt(p28.mean)}</b> for the persistence rule it had to beat, and won at all three horizons under a rule
-                fixed before the test.</> : <span className="skeleton" style={{ display: 'block', height: 64 }} />}
+              AgriWatch estimates desert locust presence risk across a 28 × 24 grid covering Cholistan, Tharparkar and part of Indian Rajasthan.
+              Compare the five-seed <b className="rs">R*</b> model with a recent-sightings baseline at <b>28, 42, and 56 days ahead</b>.
             </p>
             <div className="lp-actions">
-              <a className="btn lp-btn" href={APP}>Open the forecast <span aria-hidden="true">→</span></a>
-              <a className="btn ghost lp-btn" href="#test">See how it was tested</a>
-              <span className="lp-key"><kbd>Enter</kbd> opens the forecast</span>
+              <a className="btn lp-btn" href={APP}>Open the forecast <span aria-hidden="true">↗</span></a>
+              <a className="btn ghost lp-btn" href="#test">Evaluation &amp; methodology</a>
             </div>
-            <dl className="meta-strip lp-meta">
-              <div><dt>Region</dt><dd>24–31°N · 68–74°E</dd></div>
-              <div><dt>Grid</dt><dd>28 × 24 cells · 0.25°</dd></div>
-              <div><dt>Horizons</dt><dd>28 · 42 · 56 days</dd></div>
-              <div><dt>Test</dt><dd>45 origins · 2019–20</dd></div>
-              <div><dt>Model</dt><dd className="rs">R* · 5 seeds</dd></div>
-            </dl>
           </div>
           <HeroPlate meta={meta} fc={fc} error={error} />
+        </section>
+        <section className="lp-evidence" aria-label="Study at a glance">
+          <dl>
+            <div><dt>Study grid · 0.25° cells</dt><dd>{meta ? `${meta.grid.rows} × ${meta.grid.cols}` : '28 × 24'}</dd><small>24–31°N, 68–74°E</small></div>
+            <div><dt>Forecast horizons</dt><dd>28, 42, 56</dd><small>Days ahead · 16-day target windows</small></div>
+            <div><dt>R* ensemble · PR-AUC</dt><dd className="rs">{fmt(rs28?.ens)}</dd><small>28-day rolling test</small></div>
+            <div><dt>Persistence · PR-AUC</dt><dd>{fmt(p28?.mean)}</dd><small>28-day baseline</small></div>
+            <div><dt>Holm-adjusted test</dt><dd>{rs28?.p_holm == null ? '–' : rs28.p_holm < 0.001 ? 'p < 0.001' : `p = ${fmt(rs28.p_holm)}`}</dd><small>2019–2020 · any life stage</small></div>
+          </dl>
         </section>
 
         {error && (
@@ -107,7 +110,7 @@ export default function Landing() {
 
         <section className="lp-close">
           <div>
-            <h2>See it run on any date from 2007 to 2020.</h2>
+            <h2>Explore a forecast in the workbench</h2>
             <p>Six tools: forecast maps with an alert planner, the inputs the network reads, a what-if lab, the backtest, the model comparison and the labels.</p>
           </div>
           <a className="btn lp-btn lp-btn-invert" href={APP}>Open the forecast <span aria-hidden="true">→</span></a>
@@ -117,7 +120,7 @@ export default function Landing() {
       <footer className="colophon">
         <span>Locust module: <b>Mahhee Ibn Ahmar Bukhari</b> · Supervisor: <b>Ms. Umm e Amarrah</b></span>
         <span>Sources: FAO Desert Locust records · MODIS MOD13Q1 · ERA5-Land</span>
-        <span className="tag">Research prototype · not an operational warning</span>
+        <span className="tag">Research use only</span>
       </footer>
     </div>
   )
@@ -131,15 +134,14 @@ function HeroPlate({ meta, fc, error }) {
   const flagsP = useMemo(() => (fc ? topFlags(fc.persistence, 0.1) : null), [fc])
   const capP = flagsP && out ? captured(flagsP, out) : null
   return (
-    <figure className="lp-hero-plate">
+    <figure className="lp-hero-plate" aria-label="28-day replay forecast from 8 May 2020">
       <div className="mapcard is-model">
-        <header><span className="plate-id">a</span><h3>R* risk, 28 days ahead</h3></header>
-        <p className="mc-sub">Forecast made {niceDate(DEMO_ORIGIN)} for {st?.window ? niceRange(st.window[0], st.window[1]) : '…'}. Outlined: the 10% of cells it would put on alert.</p>
-        <div className="mapcanvas">
-          {meta && risk ? <><GridMap grid={meta.grid} values={risk} flags={flags} /><div className="scan" /></>
+        <header><h3>R* forecast · 28-day replay</h3><span>{niceDate(DEMO_ORIGIN)}</span></header>
+        <div className="lp-hero-map">
+          {meta && risk ? <GridMap grid={meta.grid} values={risk} flags={flags} maxHeight={440} />
             : <div className={error ? 'lp-plate-empty' : 'skeleton'} style={{ aspectRatio: '24 / 29' }} />}
         </div>
-        <div className="plate-foot"><span>Replay · out-of-sample</span><span>Grid <b>28 × 24</b></span></div>
+        <div className="plate-foot"><span>{niceDate(DEMO_ORIGIN)} · +28d</span><span>{st?.window ? niceRange(st.window[0], st.window[1]) : 'Replay'}</span></div>
       </div>
       <RiskLegend />
       {capR && capP && (
@@ -152,11 +154,9 @@ function HeroPlate({ meta, fc, error }) {
   )
 }
 
-/* ------------------------------------------------------------------ story: a pinned plate, steps scroll past */
 function Story({ meta, fc, rows }) {
   const T = useMapTheme()
   const [step, setStep] = useState(0)
-  const refs = useRef([])
   const out = fc?.outcome?.[0]
   const known = out ? out.flat().filter((v) => v !== 0).length : null
   const pos = out ? out.flat().filter((v) => v === 2).length : null
@@ -166,8 +166,8 @@ function Story({ meta, fc, rows }) {
   const steps = [
     {
       title: 'What surveys recorded', plate: 'Recorded outcome', kind: 'outcome', values: out,
-      body: <>Every cell in the target window is one of three things: an FAO record of locusts, a survey that found none, or
-        unknown because nobody looked. Unknown is never counted as “no locusts”: it is left out of training and scoring.
+      body: <>Each cell represents an FAO record of locusts, a survey that found none, or an unknown outcome.
+        Training and scoring use the cells with records.
         {known != null && <> In this window <b>{known}</b> of 672 cells are known and <b>{pos}</b> had locusts.</>}</>,
       legend: <div className="legend lp-legend">{OUT_LABEL.map(([l, k]) => <span key={k}><i className={`sw${k === 0 ? ' hatch' : ''}`} style={{ background: T.outcome[k] }} />{l}</span>)}</div>,
     },
@@ -186,30 +186,19 @@ function Story({ meta, fc, rows }) {
     },
     {
       title: 'Further ahead: 56 days', plate: 'R* risk, 56 days', kind: 'risk', values: fc?.model?.[2], model: true,
-      body: <>Further ahead the risk spreads and softens, because recent sightings say less about two months from now.
-        This is where the learned correction helps most:{d56 != null && <> the lead grew to <b className="rs">+{fmt(d56)}</b> at 56 days</>}.
+      body: <>At 56 days the effect of recent sightings has decayed further.
+        The learned correction helped most at this horizon{d56 != null && <> with a lead of <b className="rs">+{fmt(d56)}</b> PR-AUC</>}.
         Both the 42- and 56-day forecasts passed the pre-registered rule as well.</>,
     },
   ]
 
-  useEffect(() => {
-    const io = new IntersectionObserver((es) => {
-      es.forEach((e) => { if (e.isIntersecting) setStep(+e.target.dataset.i) })
-    }, { rootMargin: '-45% 0px -45% 0px' })
-    refs.current.forEach((el) => el && io.observe(el))
-    return () => io.disconnect()
-  }, [])
-
   const s = steps[step]
-  const plate = (st, i, mobile) => (
+  const plate = (st) => (
     <div className={`mapcard${st.model ? ' is-model' : ''}`}>
-      <header><span className="plate-id">{'abcd'[i]}</span><h3>{st.plate}</h3></header>
-      <p className="mc-sub">{niceDate(DEMO_ORIGIN)} · replay</p>
-      <div className="mapcanvas">
-        {meta && st.values ? <>
-          <GridMap grid={meta.grid} values={st.values} kind={st.kind} />
-          {!mobile && <div className="scan" key={i} />}
-        </> : <div className="skeleton" style={{ aspectRatio: '24 / 29' }} />}
+      <header><h3>{st.plate}</h3><span>{niceDate(DEMO_ORIGIN)} · replay</span></header>
+      <div className="lp-story-map">
+        {meta && st.values ? <GridMap grid={meta.grid} values={st.values} kind={st.kind} maxHeight={390} />
+          : <div className="skeleton" style={{ aspectRatio: '24 / 29' }} />}
       </div>
       <div className="lp-plate-legend">{st.legend ?? <RiskLegend />}</div>
     </div>
@@ -217,19 +206,20 @@ function Story({ meta, fc, rows }) {
 
   return (
     <section className="lp-section lp-story" id="story">
-      <h2 className="lp-h2">How it forecasts, in four plates</h2>
-      <div className="lp-story-grid">
-        <div className="lp-steps">
-          {steps.map((st, i) => (
-            <article key={st.title} className={`lp-step${i === step ? ' on' : ''}`} data-i={i} ref={(el) => { refs.current[i] = el }}>
-              <span className="lp-step-id">{'abcd'[i]}</span>
-              <h3>{st.title}</h3>
-              <p>{st.body}</p>
-              <div className="lp-step-map">{plate(st, i, true)}</div>
-            </article>
-          ))}
+      <h2 className="lp-h2">How it forecasts</h2>
+      <div className="lp-story-tabs">
+        <div className="seg" role="group" aria-label="Example maps">
+          {steps.map((st, i) => <button key={st.title} aria-pressed={i === step} onClick={() => setStep(i)}>{st.title}</button>)}
         </div>
-        <div className="lp-pin" aria-live="polite">{plate(s, step, false)}</div>
+        <div className="lp-story-active" aria-live="polite"><p>{s.body}</p>{plate(s)}</div>
+      </div>
+      <div className="lp-story-grid">
+        {steps.map((st) => (
+          <article key={st.title} className="lp-step">
+            <div><h3>{st.title}</h3><p>{st.body}</p></div>
+            {plate(st)}
+          </article>
+        ))}
       </div>
     </section>
   )

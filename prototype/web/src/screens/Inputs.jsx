@@ -19,7 +19,7 @@ const CH = {
   surveyed: { name: 'Surveyed', unit: '', stops: BIN_STOPS, vmax: 1, src: 'FAO', d: 'Dark where any survey was made, whatever it found. Tells the network where observers were.' },
 }
 
-export default function Inputs({ meta, sel, setSel }) {
+export default function Inputs({ meta, sel, setSel, go }) {
   const g = meta.grid
   const { data: inp, loading } = useInputs(sel.origin)
   const fc = useForecast(sel.origin, sel.mode)
@@ -55,7 +55,7 @@ export default function Inputs({ meta, sel, setSel }) {
         <nav className="chlist" aria-label="Input channels">
           {Object.entries(CH).map(([k, v], i) => (
             <React.Fragment key={k}>
-              <button className={k === ch ? 'on' : ''} onClick={() => setCh(k)}>
+              <button className={k === ch ? 'on' : ''} aria-pressed={k === ch} onClick={() => setCh(k)}>
                 <span className="src">{v.src}</span>
                 <span className="nm">{v.name}</span>
               </button>
@@ -72,7 +72,7 @@ export default function Inputs({ meta, sel, setSel }) {
           </header>
           <div className="mc-sub">{c.d}</div>
           {field ? (
-            <GridMap grid={g} values={field} kind="field" stops={c.stops} vmax={c.vmax} diverging={!!c.div} selected={cell}
+            <GridMap grid={g} values={field} kind="field" stops={c.stops} vmax={c.vmax} diverging={!!c.div} selected={cell} maxHeight={425}
               onSelect={(r, cc) => setSel({ cell: { r, c: cc } })}
               describe={(r, cc) => (
                 <>
@@ -89,27 +89,25 @@ export default function Inputs({ meta, sel, setSel }) {
           </div>
         </section>
 
-        <aside className="side-col">
-          <div className="panel" style={{ marginTop: 0 }}>
-            <h3>Time</h3>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button className="btn ghost" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play history'}>{playing ? <Pause /> : <Play />}</button>
-              <input type="range" min={0} max={11} value={step} onChange={(e) => { setPlaying(false); setStep(+e.target.value) }} aria-label="Input step" />
-            </div>
-            <div className="slider-ends"><span>{inp ? niceDate(inp.steps[0]) : ''}</span><span>{inp ? niceDate(inp.steps[11]) : ''}</span></div>
-            <div className="film" aria-label="Filmstrip of the 12 input steps">
-              {inp && inp.data.map((s, i) => (
-                <MiniMap key={i} values={s[ci]} stops={c.stops} vmax={c.vmax} diverging={!!c.div} width={56} active={i === step} onClick={() => { setPlaying(false); setStep(i) }} label={`Step ${i + 1}`} />
-              ))}
-            </div>
-          </div>
-          <div className="panel">
-            <h3>→ What comes out</h3>
-            <p className="sub">{meta.model.code} risk, {meta.horizons[sel.hz]} days ahead, for the same date.</p>
-            {fc.data ? <MiniMap values={fc.data.model[sel.hz]} stops={RISK_STOPS} width={200} /> : <div className="skeleton" style={{ height: 230, width: 200 }} />}
-            <p className="chart-note">Open <b>Forecast</b> for the full map, outcome and scoring.</p>
-          </div>
+        <aside className="panel input-output">
+          <h3>Forecast output</h3>
+          <p className="sub">{meta.model.code} risk, {meta.horizons[sel.hz]} days ahead, for the same date.</p>
+          {fc.data ? <MiniMap values={fc.data.model[sel.hz]} stops={RISK_STOPS} width={200} /> : <div className="skeleton" style={{ height: 230, maxWidth: 200 }} />}
+          <button className="btn ghost sm" onClick={() => go('forecast')}>Open forecast</button>
         </aside>
+        <section className="panel input-timeline">
+          <h3>12-step input sequence</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button className="btn ghost" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play history'}>{playing ? <Pause /> : <Play />}</button>
+            <input type="range" min={0} max={11} value={step} onChange={(e) => { setPlaying(false); setStep(+e.target.value) }} aria-label="Input step" />
+          </div>
+          <div className="slider-ends"><span>{inp ? niceDate(inp.steps[0]) : ''}</span><span>{inp ? niceDate(inp.steps[11]) : ''}</span></div>
+          <div className="film" aria-label="Filmstrip of the 12 input steps">
+            {inp && inp.data.map((s, i) => (
+              <MiniMap key={i} values={s[ci]} stops={c.stops} vmax={c.vmax} diverging={!!c.div} width={56} active={i === step} onClick={() => { setPlaying(false); setStep(i) }} label={`Step ${i + 1}`} />
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   )

@@ -1,6 +1,3 @@
-/* AgriWatch locust prototype: Satellite Scene Atlas.
-   A light atlas board (projector, lights on), white scene plates with ink keylines and crop marks,
-   a black product-header band, ultramarine reserved for R*, the YlOrRd risk scale as the only warm colour. */
 :root {
   --plate: #e6e9ec;
   --plate-2: #dadee3;
@@ -99,7 +96,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .model-chip b { font-family: var(--font-display); font-stretch: 112%; font-size: 17px; font-weight: 750; color: #fff; }
 .model-chip .row { font-family: var(--font-mono); font-size: 12px; color: var(--band-dim); }
 .model-chip .row span:last-child { color: var(--band-ink); }
-.tag-research, .kbd-hint, .mapstyle { display: none; }
 
 /* colophon: the atlas footer (map style, provenance, keys) */
 .colophon {
@@ -110,7 +106,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); letter-spacing: 0.02em;
 }
 .colophon b { color: var(--ink); font-weight: 600; }
-.colophon .mapstyle { display: flex; align-items: center; gap: 10px; margin: 0; }
 .colophon kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; color: var(--ink); background: var(--paper); }
 .colophon .tag { border: 1px solid var(--ink); padding: 2px 8px; color: var(--ink); text-transform: uppercase; letter-spacing: 0.1em; }
 
@@ -188,37 +183,11 @@ table.t tr.ref td { font-weight: 650; }
 .sw { width: 15px; height: 15px; display: inline-block; border: 1px solid rgba(13, 18, 23, 0.35); }
 
 /* ------------------------------------------------------------ scene header (forecast) */
-.scene-head { padding: 26px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 40px; align-items: end; }
-.scene-head h1 { font-family: var(--font-display); font-stretch: 125%; font-size: clamp(30px, 2.6vw, 44px); font-weight: 750; line-height: 1.02; letter-spacing: -0.01em; }
-.scene-head p { margin-top: 8px; font-size: 17px; color: var(--ink-2); max-width: 70ch; text-wrap: pretty; }
-.study { text-align: right; }
-.study .k { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
-.study .nums { font-family: var(--font-display); font-stretch: 112%; font-size: 21px; font-weight: 600; margin-top: 4px; white-space: nowrap; }
-.study .nums b { color: var(--accent); font-weight: 750; font-size: 30px; font-variant-numeric: tabular-nums; }
-.study .nums em { font-style: normal; font-weight: 750; font-size: 30px; font-variant-numeric: tabular-nums; }
-.study .nums small { font-size: 16px; color: var(--ink-3); font-weight: 500; }
-
-.meta-strip { display: grid; grid-template-columns: repeat(6, minmax(0, auto)); justify-content: start; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 18px; }
-.meta-strip > div { padding: 7px 22px 7px 0; margin-right: 22px; border-right: 1px solid var(--line); }
-.meta-strip > div:last-child { border-right: 0; }
-.meta-strip dt { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
-.meta-strip dd { margin: 1px 0 0; font-family: var(--font-mono); font-size: 15px; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.meta-strip dd.rs { color: var(--accent); }
-
-.readout { margin-top: 16px; font-family: var(--font-display); font-size: clamp(21px, 1.7vw, 27px); font-weight: 500; line-height: 1.3; color: var(--ink-2); text-wrap: balance; }
-.readout b { font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; }
-.readout b.rs { color: var(--accent); }
-.readout .flag { font-size: 0.75em; font-family: var(--font-mono); color: var(--warn-ink); background: var(--warn-bg); padding: 1px 6px; margin-left: 6px; }
-
 /* ------------------------------------------------------------ studio / origin bar */
 .studio-bar { display: grid; grid-template-columns: auto minmax(260px, 1fr) auto; gap: 24px; align-items: center; padding: 12px 20px; margin: 0; }
 .origin-read { min-width: 200px; }
 .origin-read .d { font-family: var(--font-display); font-stretch: 112%; font-size: 28px; font-weight: 750; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .slider-wrap { position: relative; padding-top: 4px; }
-.slider-ticks { position: relative; height: 14px; }
-.slider-ticks i { position: absolute; top: 0; width: 2px; height: 8px; margin-left: -1px; background: var(--line-2); }
-.slider-ticks i.rep { background: var(--ink); height: 11px; width: 1.5px; }
-.slider-ticks i.cut { background: var(--accent); height: 14px; width: 3px; }
 input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; margin: 0; }
 input[type='range']::-webkit-slider-runnable-track { height: 3px; background: var(--ink); }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; margin-top: -10.5px; border-radius: 0; background: var(--ink); border: 2px solid var(--paper); box-shadow: 0 0 0 1.5px var(--ink); transition: transform 0.15s var(--ease); }
@@ -230,27 +199,9 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 22px; border-radius
 /* ------------------------------------------------------------ scene plates */
 .maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 20px; }
 .mapcard { padding: 18px 18px 14px; position: relative; display: flex; flex-direction: column; }
-/* crop marks at the four corners */
-.mapcard::before, .mapcard::after {
-  content: ''; position: absolute; inset: -9px; pointer-events: none;
-  background:
-    linear-gradient(var(--ink), var(--ink)) left 0 top 0 / 9px 1px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) left 0 top 0 / 1px 9px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) right 0 top 0 / 9px 1px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) right 0 top 0 / 1px 9px no-repeat;
-}
-.mapcard::after {
-  background:
-    linear-gradient(var(--ink), var(--ink)) left 0 bottom 0 / 9px 1px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) left 0 bottom 0 / 1px 9px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) right 0 bottom 0 / 9px 1px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) right 0 bottom 0 / 1px 9px no-repeat;
-}
 .mapcard header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 2px; }
-.mapcard .plate-id { font-family: var(--font-mono); font-size: 13px; font-weight: 600; border: 1px solid var(--ink); width: 24px; height: 24px; display: inline-grid; place-items: center; flex: none; align-self: center; }
 .mapcard h3 { font-family: var(--font-display); font-stretch: 112%; font-size: 23px; font-weight: 750; line-height: 1.1; }
 .mapcard.is-model h3 { color: var(--accent); }
-.mapcard.is-model .plate-id { background: var(--accent); border-color: var(--accent); color: #fff; }
 .mapcard .mc-sub { font-size: 15px; color: var(--ink-3); line-height: 1.35; min-height: 42px; margin-bottom: 6px; }
 .mapcard .plate-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); }
 .mapcard .plate-foot b { color: var(--ink); font-weight: 600; }
@@ -260,13 +211,6 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 22px; border-radius
 .nav-item .lbl .short { display: none; }
 .mapcanvas canvas { width: 100%; display: block; }
 .mapcard.loading canvas { opacity: 0.5; transition: opacity 0.2s; }
-/* the one authored motion: a scan line sweeps each new scene, plates staggered */
-.scan { position: absolute; left: 42px; right: 4px; top: 0; height: 3px; background: var(--ink); box-shadow: 0 0 0 1px rgba(255,255,255,0.7); opacity: 0; pointer-events: none; animation: scan 0.9s var(--ease) both; }
-.mapcard.is-model .scan { background: var(--accent); }
-.maps > :nth-child(2) .scan { animation-delay: 0.08s; }
-.maps > :nth-child(3) .scan { animation-delay: 0.16s; }
-@keyframes scan { 0% { opacity: 1; top: 4px; } 85% { opacity: 1; } 100% { opacity: 0; top: calc(100% - 26px); } }
-
 .tip { position: absolute; pointer-events: none; z-index: 5; background: var(--ink); color: #f2f4f6; font-size: 14px; line-height: 1.45; padding: 8px 11px; white-space: nowrap; box-shadow: 4px 4px 0 rgba(13, 18, 23, 0.18); transform: translate(12px, 12px); }
 .tip b { color: var(--gold); font-family: var(--font-mono); font-weight: 500; }
 
@@ -294,10 +238,6 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 22px; border-radius
 .skeleton { background: linear-gradient(90deg, var(--plate), #f1f3f5, var(--plate)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
-@media (max-width: 1500px) {
-  .meta-strip { grid-template-columns: repeat(3, minmax(0, auto)); }
-  .meta-strip > div:nth-child(3n) { border-right: 0; }
-}
 @media (max-width: 1520px) {
   .nav-item .lbl { font-size: 15px; }
   .nav-item { padding: 0 10px; }
@@ -314,8 +254,6 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 22px; border-radius
   .brand-sub { display: none; }
   .split { grid-template-columns: 1fr; }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scene-head { grid-template-columns: 1fr; }
-  .study { text-align: left; }
 }
 @media (max-width: 900px) {
   .side { gap: 12px; }
@@ -323,8 +261,6 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 22px; border-radius
   .maps, .grid-3, .grid-2 { grid-template-columns: 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
   .studio-bar { grid-template-columns: 1fr; }
-  .meta-strip { grid-template-columns: repeat(2, minmax(0, auto)); }
-  .meta-strip > div { border-right: 0; }
 }
 @media (max-width: 760px) {
   .nav-item .lbl { display: none; }
@@ -333,14 +269,11 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 22px; border-radius
   .originbar { position: static; }
 }
 @media (max-width: 560px) {
+  .tool-title h1 { font-size: 28px; }
   .brand > div { display: none; }
   .side nav { margin-left: 0; }
   .nav-item { padding: 0 9px; }
-  .scene-head h1, .tool-title h1 { font-stretch: 100%; font-size: 28px; }
-  .readout { font-size: 19px; }
-  .mapcard::before, .mapcard::after { inset: -5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .scan { display: none; }
 }
