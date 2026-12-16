@@ -35,12 +35,17 @@ export function rankCells(grid2d) {
   return out.sort((a, b) => b.v - a.v || a.j - b.j)
 }
 
-/** Boolean grid flagging the top `frac` of all cells by risk. */
-export function topFlags(grid2d, frac) {
-  const ranked = rankCells(grid2d), n = Math.round(ranked.length * frac)
+/** Boolean grid flagging the top `frac` of cells by risk. With `outcome`, only known cells (outcome !== 0) are
+ *  ranked and the count is ceil(frac x known), as in metrics.recall_at_alert_area (the reported metric). */
+export function topFlags(grid2d, frac, outcome = null) {
+  let ranked = rankCells(grid2d), n = Math.round(ranked.length * frac)
+  if (outcome) {
+    ranked = ranked.filter(({ r, c }) => outcome[r][c] !== 0)
+    n = ranked.length ? Math.max(1, Math.ceil(ranked.length * frac - 1e-9)) : 0
+  }
   const flags = grid2d.map((row) => row.map(() => false))
   ranked.slice(0, n).forEach(({ r, c }) => { flags[r][c] = true })
-  return flags
+  return Object.assign(flags, { n })
 }
 
 /** How many recorded-locust cells a flag set captures (known cells only). */

@@ -1,5 +1,7 @@
 """Neural models, all with three horizon heads: M = ConvLSTM, B3 = per-cell LSTM, and the pre-registered
-follow-ups (docs/PREREGISTRATION.md): G = ConvGRU, U = small U-Net, R = persistence-residual ConvLSTM.
+follow-ups (docs/PREREGISTRATION.md): G = ConvGRU, U = small U-Net, R = persistence-residual ConvLSTM; and the Wave D
+draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md, not yet registered or run): P = persistence-residual PredRNN-v2,
+S = persistence-residual SimVP.
 
 Both read the same input sequence (12 steps x 6 channels) and are trained with a masked,
 positive-weighted binary cross-entropy over KNOWN cells only. Training samples are origins; a
@@ -167,6 +169,161 @@ class ResidualConvLSTMNet(nn.Module):
         return base + self.body(x[:, :, :-1].contiguous())
 
 
+# ------------------------------------------- Wave D draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md): new cores
+DECOUPLE = 0.1                         # P: weight of the PredRNN-v2 memory-decoupling loss
+
+
+class STLSTMCell(nn.Module):
+    """Spatio-temporal LSTM cell of PredRNN (Wang et al. 2017): the usual memory c plus a spatio-temporal memory m that
+    arrives from the layer below (or, for the first layer, from the top layer of the previous step). A 1x1 adapter maps
+    m to this layer's width when the widths differ. Returns the two memory increments for the decoupling loss."""
+
+    def __init__(self, c_in: int, c_hid: int, c_mem_in: int, k: int = 3):
+        super().__init__()
+        p = k // 2
+        self.adapt = nn.Conv2d(c_mem_in, c_hid, 1) if c_mem_in != c_hid else nn.Identity()
+        self.conv_x = nn.Conv2d(c_in, 7 * c_hid, k, padding=p)
+        self.conv_h = nn.Conv2d(c_hid, 4 * c_hid, k, padding=p)
+        self.conv_m = nn.Conv2d(c_hid, 3 * c_hid, k, padding=p)
+        self.conv_o = nn.Conv2d(2 * c_hid, c_hid, k, padding=p)
+        self.conv_last = nn.Conv2d(2 * c_hid, c_hid, 1)
+        self.decouple = nn.Conv2d(c_hid, c_hid, 1, bias=False)     # shared projection used by the v2 decoupling loss
+
+    def forward(self, x, h, c, m):
+        m = self.adapt(m)
+        ix, fx, gx, ixp, fxp, gxp, ox = torch.chunk(self.conv_x(x), 7, 1)
+        ih, fh, gh, oh = torch.chunk(self.conv_h(h), 4, 1)
+        im, fm, gm = torch.chunk(self.conv_m(m), 3, 1)
+        dc = torch.sigmoid(ix + ih) * torch.tanh(gx + gh)
+        c = torch.sigmoid(fx + fh + 1.0) * c + dc
+        dm = torch.sigmoid(ixp + im) * torch.tanh(gxp + gm)
+        m = torch.sigmoid(fxp + fm + 1.0) * m + dm
+        mem = torch.cat([c, m], 1)
+        h = torch.sigmoid(ox + oh + self.conv_o(mem)) * torch.tanh(self.conv_last(mem))
+        return h, c, m, dc, dm
+
+    def decoupling(self, dc, dm):
+        """PredRNN-v2: mean |cosine similarity| between the two memory increments, per channel over space."""
+        B, Cc = dc.shape[:2]
+        a = F.normalize(self.decouple(dc).reshape(B, Cc, -1), dim=2)
+        b = F.normalize(self.decouple(dm).reshape(B, Cc, -1), dim=2)
+        return (a * b).sum(2).abs().mean()
+
+
+class PredRNNNet(nn.Module):
+    """PredRNN-v2 core: ST-LSTM layers (default 32, 64 channels, 3x3) with the zigzag spatio-temporal memory and three
+    1x1 heads -> logits (B, 3, H, W). Reads observed inputs only (no scheduled sampling). After each forward pass in
+    training mode, `aux_loss` holds DECOUPLE x the decoupling loss averaged over layers and steps."""
+
+    def __init__(self, c_in: int = IN_CH, hidden=(32, 64), dropout: float = 0.0):
+        super().__init__()
+        hidden = tuple(hidden)
+        mem_in = (hidden[-1],) + hidden[:-1]
+        self.cells = nn.ModuleList([STLSTMCell(a, b, mi) for a, b, mi in zip((c_in,) + hidden[:-1], hidden, mem_in)])
+        self.hidden = hidden
+        self.drop = nn.Dropout2d(dropout)
+        self.head = nn.Conv2d(hidden[-1], NH, 1)
+        self.aux_loss = None
+
+    def forward(self, x):                      # x: (B, T, C, H, W)
+        B, T, _, H, W = x.shape
+        h = [x.new_zeros(B, c, H, W) for c in self.hidden]
+        c = [x.new_zeros(B, c, H, W) for c in self.hidden]
+        m = x.new_zeros(B, self.hidden[-1], H, W)
+        dec, n = x.new_zeros(()), 0
+        for t in range(T):
+            inp = x[:, t]
+            for i, cell in enumerate(self.cells):
+                h[i], c[i], m, dc, dm = cell(inp, h[i], c[i], m)
+                if self.training:
+                    dec, n = dec + cell.decoupling(dc, dm), n + 1
+                inp = h[i]
+        self.aux_loss = DECOUPLE * dec / n if n else None
+        return self.head(self.drop(h[-1]))
+
+
+def _gn(ch: int) -> nn.GroupNorm:
+    return nn.GroupNorm(min(8, ch), ch)
+
+
+class _Inception(nn.Module):
+    """SimVP translator block: 1x1 reduction, then parallel grouped 3x3 / 5x5 / 7x7 convolutions, summed."""
+
+    def __init__(self, c_in: int, c_out: int):
+        super().__init__()
+        self.reduce = nn.Conv2d(c_in, c_out, 1)
+        g = 8 if c_out % 8 == 0 else 1
+        self.branches = nn.ModuleList([nn.Conv2d(c_out, c_out, k, padding=k // 2, groups=g) for k in (3, 5, 7)])
+        self.norm, self.skip = _gn(c_out), c_in == c_out
+
+    def forward(self, x):
+        y = self.reduce(x)
+        y = F.silu(self.norm(sum(b(y) for b in self.branches)))
+        return x + y if self.skip else y
+
+
+class SimVPNet(nn.Module):
+    """SimVP-style core (Gao et al. 2022), no recurrence: a per-step encoder (hidden[0] channels, one stride-2 conv,
+    28x24 -> 14x12), a translator over the 12 encoded steps stacked as channels (one Inception block per further
+    entry of `hidden`, width 2x that entry), and a decoder with a skip from the last step's full-resolution encoding,
+    then three 1x1 heads -> logits (B, 3, H, W)."""
+
+    def __init__(self, c_in: int = IN_CH, hidden=(32, 64), dropout: float = 0.0, steps: int = C.SEQ_LEN):
+        super().__init__()
+        hidden = tuple(hidden)
+        w0, widths = hidden[0], [2 * w for w in hidden[1:]]
+        self.enc1 = nn.Sequential(nn.Conv2d(c_in, w0, 3, padding=1), _gn(w0), nn.SiLU())
+        self.enc2 = nn.Sequential(nn.Conv2d(w0, w0, 3, stride=2, padding=1), _gn(w0), nn.SiLU())
+        ins = [steps * w0] + widths[:-1]
+        self.trans = nn.Sequential(*[_Inception(a, b) for a, b in zip(ins, widths)])
+        self.up = nn.Conv2d(widths[-1], w0, 1)
+        self.dec = nn.Sequential(nn.Conv2d(2 * w0, w0, 3, padding=1), _gn(w0), nn.SiLU())
+        self.hidden = hidden
+        self.drop = nn.Dropout2d(dropout)
+        self.head = nn.Conv2d(w0, NH, 1)
+
+    def forward(self, x):                      # x: (B, T, C, H, W)
+        B, T, Cc, H, W = x.shape
+        e1 = self.enc1(x.reshape(B * T, Cc, H, W))
+        z = self.enc2(e1)
+        z = self.trans(z.reshape(B, T * z.shape[1], *z.shape[-2:]))
+        z = F.interpolate(self.up(z), size=(H, W), mode="bilinear", align_corners=False)
+        skip = e1.reshape(B, T, -1, H, W)[:, -1]
+        return self.head(self.drop(self.dec(torch.cat([z, skip], 1))))
+
+
+class _PersistenceResidual(nn.Module):
+    """The residual head of R around any core (`CORE`): logit_h = a_h * logit(clip(P)) + b_h + core correction_h, with
+    P the last input channel and the core's head initialised to zero, so an untrained model is exactly persistence."""
+    CORE = None
+
+    def __init__(self, c_in: int = VARIANTS["sight_month_pers"], hidden=(32, 64), dropout: float = 0.0):
+        super().__init__()
+        self.body = self.CORE(c_in - 1, hidden, dropout)
+        nn.init.zeros_(self.body.head.weight); nn.init.zeros_(self.body.head.bias)
+        self.a = nn.Parameter(torch.ones(NH))
+        self.b = nn.Parameter(torch.zeros(NH))
+
+    @property
+    def aux_loss(self):
+        return getattr(self.body, "aux_loss", None)
+
+    def forward(self, x):
+        p = x[:, -1, -1].clamp(PERS_CLIP, 1 - PERS_CLIP)
+        base = self.a[None, :, None, None] * torch.logit(p)[:, None] + self.b[None, :, None, None]
+        return base + self.body(x[:, :, :-1].contiguous())
+
+
+class ResidualPredRNNNet(_PersistenceResidual):
+    """Wave D draft P: persistence-residual PredRNN-v2."""
+    CORE = PredRNNNet
+
+
+class ResidualSimVPNet(_PersistenceResidual):
+    """Wave D draft S: persistence-residual SimVP."""
+    CORE = SimVPNet
+
+
 # ------------------------------------------------------------ per-cell LSTM
 class CellLSTMNet(nn.Module):
     """One LSTM shared by all cells; each cell sees only its own 12-step history (no neighbours)."""
@@ -186,7 +343,7 @@ class CellLSTMNet(nn.Module):
 
 
 KINDS = {"convlstm": ConvLSTMNet, "celllstm": CellLSTMNet, "convgru": ConvGRUNet, "unet": UNetSmall,
-         "resconvlstm": ResidualConvLSTMNet}
+         "resconvlstm": ResidualConvLSTMNet, "respredrnn": ResidualPredRNNNet, "ressimvp": ResidualSimVPNet}
 
 
 def pick_device(device: str = None) -> torch.device:
@@ -238,7 +395,7 @@ def masked_focal(logits, Y, M, pos_weight, gamma: float = 2.0):
 
 
 LOSSES = {"bce": masked_bce, "focal": masked_focal}
-SIZED = ("convlstm", "convgru", "resconvlstm")      # kinds whose recurrent widths/depth can be set
+SIZED = ("convlstm", "convgru", "resconvlstm", "respredrnn", "ressimvp")   # kinds whose widths/depth can be set
 
 
 def _val_score(P: np.ndarray, Y: np.ndarray, M: np.ndarray) -> float:
@@ -308,6 +465,9 @@ class NeuralRisk:
                 ix = perm[b:b + self.batch]
                 opt.zero_grad()
                 loss = LOSSES[self.loss](net(Xtr[ix]), Ytr[ix], Mtr[ix], pw)
+                aux = getattr(net, "aux_loss", None)          # PredRNN-v2 decoupling loss; None for other models
+                if aux is not None:
+                    loss = loss + aux
                 loss.backward()
                 nn.utils.clip_grad_norm_(net.parameters(), 1.0)
                 opt.step()

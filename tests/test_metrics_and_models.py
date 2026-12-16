@@ -103,3 +103,21 @@ def test_paired_bootstrap_and_holm():
     better = Mx.paired_bootstrap(Mx.pr_auc, good, noise, Y, M, n_boot=200)
     assert better["diff"] > 0 and better["lo"] > 0 and better["p"] < 0.01
     assert np.allclose(Mx.holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+
+
+# ---- Wave D draft L: LightGBM residual (code only, nothing run on the test years)
+def test_lightgbm_residual_learns_a_correction_on_top_of_persistence():
+    from dataset import Samples
+    import rolling as R
+    from datetime import date
+    from baselines import PersistenceResidualGBM, Persistence, _logit_persistence
+    S = Samples("any", include_all=True)
+    idx = R.train_indices(S, 0, date(2012, 1, 1))[:400]          # a small slice of old training labels only
+    m = PersistenceResidualGBM("any", seed=0).fit(S, idx)
+    k = int(idx[-1])
+    P = m.predict(S, [k])[0]
+    assert P.shape == (C.N_ROWS, C.N_COLS) and np.all((P > 0) & (P < 1))
+    z = _logit_persistence(S, k, 0).reshape(C.N_ROWS, C.N_COLS)
+    base = 1 / (1 + np.exp(-z))
+    assert np.allclose(base, np.clip(Persistence(0).predict(S, [k])[0], 0.02, 0.98))
+    assert not np.allclose(P, base)                             # the trees add a non-trivial correction

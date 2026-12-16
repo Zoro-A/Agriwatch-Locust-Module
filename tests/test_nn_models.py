@@ -135,3 +135,81 @@ def test_run_tags_keep_old_names_and_separate_dev():
     assert T.run_tag("any", "convlstm", "env", 0) == "any_convlstm"
     assert T.run_tag("any", "convgru", "sight_month", 0, "dev", "w3-long-lo-focal") == "dev_any_convgru_sight_month_w3-long-lo-focal_s0"
     assert T.out_dir("dev") == "output/tune" and T.out_dir("test") == "output"
+
+
+# ---- Wave D draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md): code only, nothing run on real data
+@pytest.mark.parametrize("kind", ["respredrnn", "ressimvp"])
+@pytest.mark.parametrize("cfg", ["s2-short-hi-bce", "w3-long-lo-focal"])
+def test_wave_d_models_build_and_run(kind, cfg):
+    import tuning as T
+    assert T.variant_of(kind) == "sight_month_pers"
+    m = N.NeuralRisk(kind, variant=T.variant_of(kind), device="cpu", hidden=T.settings(cfg)["hidden"])._new().eval()
+    x = torch.rand(2, C.SEQ_LEN, N.VARIANTS["sight_month_pers"], C.N_ROWS, C.N_COLS)
+    assert m(x).shape == (2, 3, C.N_ROWS, C.N_COLS)
+    assert m.body.hidden == T.settings(cfg)["hidden"]
+
+
+@pytest.mark.parametrize("cls", [N.ResidualPredRNNNet, N.ResidualSimVPNet])
+def test_wave_d_residual_models_start_as_calibrated_persistence(cls):
+    m = cls().eval()
+    x = torch.rand(1, C.SEQ_LEN, N.VARIANTS["sight_month_pers"], C.N_ROWS, C.N_COLS)
+    p = x[0, -1, -1].clamp(N.PERS_CLIP, 1 - N.PERS_CLIP)
+    out = torch.sigmoid(m(x))[0]
+    for j in range(3):
+        assert torch.allclose(out[j], p, atol=1e-5)
+
+
+def test_predrnn_decoupling_loss_only_in_training_and_bounded():
+    m = N.ResidualPredRNNNet(hidden=(16, 32))
+    x = torch.rand(2, C.SEQ_LEN, N.VARIANTS["sight_month_pers"], C.N_ROWS, C.N_COLS)
+    m.train(); m(x)
+    aux = m.aux_loss
+    assert aux is not None and 0 <= float(aux.detach()) <= N.DECOUPLE + 1e-6     # mean |cosine| <= 1
+    aux.backward()                                                    # it reaches the core's weights
+    assert m.body.cells[0].decouple.weight.grad is not None
+    m.eval(); m(x)
+    assert m.aux_loss is None
+
+
+def test_predrnn_memory_flows_between_steps():
+    """The zigzag memory makes the first layer at step t depend on the top layer at step t-1: changing only the first
+    input step must change the output, which a model that reset its memory each step would not show via the m path."""
+    torch.manual_seed(0)
+    net = N.PredRNNNet(c_in=4, hidden=(8, 8)).eval()
+    torch.nn.init.normal_(net.head.weight)
+    x = torch.rand(1, C.SEQ_LEN, 4, C.N_ROWS, C.N_COLS)
+    y = x.clone(); y[:, 0] += 1.0
+    assert not torch.allclose(net(x), net(y))
+
+
+def test_simvp_uses_the_whole_sequence():
+    torch.manual_seed(0)
+    net = N.SimVPNet(c_in=4, hidden=(8, 8)).eval()
+    torch.nn.init.normal_(net.head.weight)
+    x = torch.rand(1, C.SEQ_LEN, 4, C.N_ROWS, C.N_COLS)
+    y = x.clone(); y[:, 0] += 1.0                       # only the oldest step changes
+    assert not torch.allclose(net(x), net(y))
+
+
+def test_wave_d_jobs_refuse_to_run_before_registration(tmp_path, monkeypatch):
+    import tuning as T
+    import run_jobs
+    doc = tmp_path / "PREREGISTRATION.md"
+    doc.write_text("# Pre-registration\n## 1. Question\n", encoding="utf-8")
+    assert not T.wave_d_registered(str(doc))
+    doc.write_text("# Pre-registration\n# Wave D: new cores\n", encoding="utf-8")
+    assert T.wave_d_registered(str(doc))
+    monkeypatch.setattr(T, "wave_d_registered", lambda path="docs/PREREGISTRATION.md": False)
+    with pytest.raises(SystemExit):
+        run_jobs.jobs("D1")
+    monkeypatch.setattr(T, "wave_d_registered", lambda path="docs/PREREGISTRATION.md": True)
+    js = run_jobs.jobs("D1")
+    assert len(js) == len(T.KINDS_D) * len(T.GRID) * len(T.SEEDS_DEV) == 128
+    assert all(j["period"] == "dev" and j["variant"] == "sight_month_pers" for j in js)
+
+
+def test_wave_d_is_not_registered_yet():
+    """Guard against running Wave D by accident: the committed pre-registration has no Wave D section yet.
+    Delete this test in the same commit that registers Wave D."""
+    import tuning as T
+    assert not T.wave_d_registered()

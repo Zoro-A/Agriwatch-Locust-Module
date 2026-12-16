@@ -124,6 +124,50 @@ class Persistence:
         return (own + self.neigh * nb) / (w.sum() * (1 + self.neigh))
 
 
+# ------------------------------------------------- Wave D draft L: LightGBM residual (ablation, not yet run)
+PERS_CLIP = 0.02
+
+
+def _logit_persistence(S: Samples, k: int, channel: int) -> np.ndarray:
+    """logit of the clipped persistence map for sample k, flattened (R*W,); uses past sightings only."""
+    p = Persistence(channel).score(S.sight_window(k)[:, channel])
+    p = np.clip(p, PERS_CLIP, 1 - PERS_CLIP)
+    return np.log(p / (1 - p)).reshape(-1)
+
+
+class PersistenceResidualGBM:
+    """docs/PREREGISTRATION_WAVE_D_DRAFT.md, model L: S2b's features plus logit(persistence), trained with
+    init_score = logit(persistence), so the trees learn only a correction to the persistence rule (the residual design
+    of R* without the ConvLSTM). Settings copied from S2b; not tuned."""
+
+    def __init__(self, target: str = "any", seed: int = 0):
+        self.channel, self.seed = (0 if target == "any" else 1), seed
+
+    def _table(self, S, k):
+        z = _logit_persistence(S, k, self.channel)
+        return np.column_stack([_cell_features(S, k, "sight"), z]), z
+
+    def fit(self, S: Samples, idx: np.ndarray):
+        Xs, ys, zs = [], [], []
+        for k in idx:
+            f, z = self._table(S, k)
+            m = S.M[k].reshape(-1).astype(bool)
+            Xs.append(f[m]); ys.append(S.Y[k].reshape(-1)[m]); zs.append(z[m])
+        self.model = lgb.LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15, min_child_samples=20,
+                                        subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
+                                        random_state=self.seed, verbose=-1, n_jobs=2)
+        self.model.fit(np.concatenate(Xs), np.concatenate(ys), init_score=np.concatenate(zs))
+        return self
+
+    def predict(self, S: Samples, idx: np.ndarray):
+        out = []
+        for k in idx:
+            f, z = self._table(S, k)
+            raw = self.model.predict(f, raw_score=True) + z          # init_score is not stored in the model
+            out.append((1 / (1 + np.exp(-raw))).reshape(R, W))
+        return np.stack(out)
+
+
 def make_sighting_models(target: str, seed: int = 0, rf_trees: int = 300):
     ch = 0 if target == "any" else 1
     return {

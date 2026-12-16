@@ -7,6 +7,7 @@ python run_jobs.py --smoke                      # 1 refit x 2 epochs per model k
 
 Waves: A (finish the mid-term design), B (G, U, R), C1 (Wave C tuning grid on the 2015-2016 development period),
 C2 (the configurations frozen from C1, seeds 0-4, on the 2019-2020 test; needs output/tune/frozen.json).
+D1 / D2 (draft): the same for the Wave D cores P and S; both refuse to run until Wave D is in docs/PREREGISTRATION.md.
 Each job is one `run_rolling_nn.py`. A job whose result CSV exists is skipped, and an interrupted job resumes from its
 checkpoint, so the command can simply be run again.
 """
@@ -37,6 +38,17 @@ def jobs(wave):
         if not fz:
             sys.exit("no output/tune/frozen.json yet: run select_configs.py on the C1 results first")
         return [job("any", k, s, "test", fz[k]) for k in T.KINDS for s in T.SEEDS_FINAL]
+    if wave in ("D1", "D2"):
+        if not T.wave_d_registered():
+            sys.exit("Wave D is only a draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md): move it into "
+                     "docs/PREREGISTRATION.md under a '# Wave D' heading and commit it before running anything")
+        if wave == "D1":   # P and S on the Wave C grid and dev seeds
+            cfgs = [T.DEFAULT] + [c for c in T.GRID if c != T.DEFAULT]
+            return [job("any", k, s, "dev", c) for c in cfgs for k in T.KINDS_D for s in T.SEEDS_DEV]
+        fz = T.frozen()
+        if not all(k in fz for k in T.KINDS_D):
+            sys.exit("no frozen Wave D configs yet: select them from the D1 results first")
+        return [job("any", k, s, "test", fz[k]) for k in T.KINDS_D for s in T.SEEDS_FINAL]
     raise SystemExit(f"unknown wave {wave}")
 
 
@@ -82,7 +94,7 @@ def smoke():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wave", default="all", choices=["A", "B", "all", "C1", "C2"])
+    ap.add_argument("--wave", default="all", choices=["A", "B", "all", "C1", "C2", "D1", "D2"])
     ap.add_argument("--workers", type=int, default=None, help="parallel runs on CPU (default 1)")
     ap.add_argument("--per-gpu", type=int, default=2, help="parallel runs per GPU")
     ap.add_argument("--list", action="store_true")

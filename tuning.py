@@ -7,6 +7,7 @@ from datetime import date
 
 DEV_START, DEV_END = date(2015, 1, 1), date(2016, 12, 31)
 KINDS = ("resconvlstm", "convlstm", "convgru")
+KINDS_D = ("respredrnn", "ressimvp")          # Wave D draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md); not registered yet
 SEEDS_DEV, SEEDS_FINAL = (0, 1), (0, 1, 2, 3, 4)
 WIDTH = {"s": (32, 64), "w": (64, 128)}
 LENGTH = {"short": (30, 12, 6), "long": (60, 24, 10)}       # epochs at the first refit, at later refits, patience
@@ -27,7 +28,7 @@ def settings(cfg: str) -> dict:
 
 
 def variant_of(kind: str) -> str:
-    return "sight_month_pers" if kind == "resconvlstm" else "sight_month"
+    return "sight_month_pers" if kind.startswith("res") else "sight_month"     # every persistence-residual model
 
 
 def run_tag(target, kind, variant, seed, period="test", cfg=None) -> str:
@@ -41,6 +42,11 @@ def run_tag(target, kind, variant, seed, period="test", cfg=None) -> str:
 
 def out_dir(period: str) -> str:
     return "output/tune" if period == "dev" else "output"
+
+
+def wave_d_registered(path: str = "docs/PREREGISTRATION.md") -> bool:
+    """Wave D may only run once its plan is in the committed pre-registration (a "# Wave D" heading)."""
+    return os.path.exists(path) and any(l.startswith("# Wave D") for l in open(path, encoding="utf-8"))
 
 
 def frozen() -> dict:
