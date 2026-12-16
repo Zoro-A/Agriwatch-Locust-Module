@@ -7,7 +7,8 @@ python run_jobs.py --smoke                      # 1 refit x 2 epochs per model k
 
 Waves: A (finish the mid-term design), B (G, U, R), C1 (Wave C tuning grid on the 2015-2016 development period),
 C2 (the configurations frozen from C1, seeds 0-4, on the 2019-2020 test; needs output/tune/frozen.json).
-D1 / D2 (draft): the same for the Wave D cores P and S; both refuse to run until Wave D is in docs/PREREGISTRATION.md.
+D1 / D2: the same for the Wave D cores P and S (docs/PREREGISTRATION.md, Wave D); D2 needs their frozen configs.
+The Wave D ablation L (LightGBM residual) is not a neural job: run_rolling_gbm.py.
 Each job is one `run_rolling_nn.py`. A job whose result CSV exists is skipped, and an interrupted job resumes from its
 checkpoint, so the command can simply be run again.
 """
@@ -40,14 +41,13 @@ def jobs(wave):
         return [job("any", k, s, "test", fz[k]) for k in T.KINDS for s in T.SEEDS_FINAL]
     if wave in ("D1", "D2"):
         if not T.wave_d_registered():
-            sys.exit("Wave D is only a draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md): move it into "
-                     "docs/PREREGISTRATION.md under a '# Wave D' heading and commit it before running anything")
+            sys.exit("Wave D is not in docs/PREREGISTRATION.md: it must be registered and committed before any run")
         if wave == "D1":   # P and S on the Wave C grid and dev seeds
             cfgs = [T.DEFAULT] + [c for c in T.GRID if c != T.DEFAULT]
             return [job("any", k, s, "dev", c) for c in cfgs for k in T.KINDS_D for s in T.SEEDS_DEV]
         fz = T.frozen()
         if not all(k in fz for k in T.KINDS_D):
-            sys.exit("no frozen Wave D configs yet: select them from the D1 results first")
+            sys.exit("no frozen Wave D configs yet: run select_configs.py --wave D on the D1 results and commit it first")
         return [job("any", k, s, "test", fz[k]) for k in T.KINDS_D for s in T.SEEDS_FINAL]
     raise SystemExit(f"unknown wave {wave}")
 
@@ -82,7 +82,7 @@ def smoke():
     cut = S.origin_date[R.eval_indices(S, 0)[0]]
     print("device:", N.pick_device(), "| torch", torch.__version__,
           "| GPUs:", [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())], flush=True)
-    for kind in ("convlstm", "celllstm", "convgru", "unet", "resconvlstm"):
+    for kind in ("convlstm", "celllstm", "convgru", "unet", "resconvlstm") + T.KINDS_D:
         m = N.NeuralRisk(kind, epochs=2, variant=T.variant_of(kind))
         t0 = time.time(); m.fit(D, cut)
         print(f"  {kind:12s} {(time.time() - t0) / m.epochs_run:6.1f}s/epoch  val PR-AUC {m.best_val:.3f}", flush=True)
@@ -90,6 +90,11 @@ def smoke():
                        T.settings("w3-long-lo-focal").items() if k in ("hidden", "lr", "loss")})
     t0 = time.time(); big.fit(D, cut)
     print(f"  largest grid config (w3, focal) {(time.time() - t0) / big.epochs_run:6.1f}s/epoch", flush=True)
+    if T.wave_d_registered():
+        for kind in T.KINDS_D:
+            m = N.NeuralRisk(kind, epochs=2, variant=T.variant_of(kind), hidden=T.settings("w3-long-lo-focal")["hidden"])
+            t0 = time.time(); m.fit(D, cut)
+            print(f"  {kind} largest grid config (w3) {(time.time() - t0) / m.epochs_run:6.1f}s/epoch", flush=True)
 
 
 def main():

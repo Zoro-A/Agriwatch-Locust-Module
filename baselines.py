@@ -124,7 +124,7 @@ class Persistence:
         return (own + self.neigh * nb) / (w.sum() * (1 + self.neigh))
 
 
-# ------------------------------------------------- Wave D draft L: LightGBM residual (ablation, not yet run)
+# ------------------------------------------------- Wave D, model L: LightGBM residual (ablation)
 PERS_CLIP = 0.02
 
 
@@ -136,7 +136,7 @@ def _logit_persistence(S: Samples, k: int, channel: int) -> np.ndarray:
 
 
 class PersistenceResidualGBM:
-    """docs/PREREGISTRATION_WAVE_D_DRAFT.md, model L: S2b's features plus logit(persistence), trained with
+    """docs/PREREGISTRATION.md, Wave D, model L: S2b's features plus logit(persistence), trained with
     init_score = logit(persistence), so the trees learn only a correction to the persistence rule (the residual design
     of R* without the ConvLSTM). Settings copied from S2b; not tuned."""
 

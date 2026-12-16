@@ -1,6 +1,6 @@
 """Neural models, all with three horizon heads: M = ConvLSTM, B3 = per-cell LSTM, and the pre-registered
-follow-ups (docs/PREREGISTRATION.md): G = ConvGRU, U = small U-Net, R = persistence-residual ConvLSTM; and the Wave D
-draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md, not yet registered or run): P = persistence-residual PredRNN-v2,
+follow-ups (docs/PREREGISTRATION.md): G = ConvGRU, U = small U-Net, R = persistence-residual ConvLSTM; and Wave D
+(same file): P = persistence-residual PredRNN-v2,
 S = persistence-residual SimVP.
 
 Both read the same input sequence (12 steps x 6 channels) and are trained with a masked,
@@ -169,7 +169,7 @@ class ResidualConvLSTMNet(nn.Module):
         return base + self.body(x[:, :, :-1].contiguous())
 
 
-# ------------------------------------------- Wave D draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md): new cores
+# ------------------------------------------- Wave D (docs/PREREGISTRATION.md): new correction networks
 DECOUPLE = 0.1                         # P: weight of the PredRNN-v2 memory-decoupling loss
 
 
@@ -315,12 +315,12 @@ class _PersistenceResidual(nn.Module):
 
 
 class ResidualPredRNNNet(_PersistenceResidual):
-    """Wave D draft P: persistence-residual PredRNN-v2."""
+    """Wave D model P: persistence-residual PredRNN-v2."""
     CORE = PredRNNNet
 
 
 class ResidualSimVPNet(_PersistenceResidual):
-    """Wave D draft S: persistence-residual SimVP."""
+    """Wave D model S: persistence-residual SimVP."""
     CORE = SimVPNet
 
 

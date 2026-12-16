@@ -18,7 +18,7 @@ ARRAYS = ["output/features.npz", "output/labels.npz", "output/sightings.npz"]
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--user", default="YOUR_KAGGLE_USERNAME")
-    ap.add_argument("--wave", default="all", help="wave the kernel runs: A, B, all, C1 or C2")
+    ap.add_argument("--wave", default="all", help="wave the kernel runs: A, B, all, C1, C2, D1 or D2")
     a = ap.parse_args()
     dist = os.path.join(HERE, "dist")
     shutil.rmtree(dist, ignore_errors=True)
@@ -26,7 +26,7 @@ def main():
     os.makedirs(ds); os.makedirs(kn)
     files = sorted(glob.glob(os.path.join(ROOT, "*.py"))) + sorted(glob.glob(os.path.join(ROOT, "tests", "*.py")))
     files += [os.path.join(ROOT, f) for f in ARRAYS] + [os.path.join(ROOT, "docs", "PREREGISTRATION.md")]
-    if os.path.exists(os.path.join(ROOT, "output", "tune", "frozen.json")):       # Wave C2 needs the frozen choices
+    if os.path.exists(os.path.join(ROOT, "output", "tune", "frozen.json")):       # Waves C2 / D2 need the frozen choices
         files.append(os.path.join(ROOT, "output", "tune", "frozen.json"))
     zp = os.path.join(ds, "agriwatch_locust_bundle.zip")
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
