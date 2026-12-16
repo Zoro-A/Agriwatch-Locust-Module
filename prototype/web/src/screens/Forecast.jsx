@@ -17,14 +17,16 @@ export default function Forecast({ meta, results, sel, setSel }) {
   const inputs = useInputs(sel.origin)
   const [q, setQ] = useState(10)          // alert area, % of all cells
   const [grey, setGrey] = useState(false)
+  const [known, setKnown] = useState(false)   // alert planner: rank surveyed cells only (the reported metric)
   const hz = sel.hz, cell = sel.cell
   const st = data?.stats?.[hz]
   const out = data?.outcome?.[hz] ?? null
   const risk = data?.model?.[hz]
   const pers = data?.persistence
 
-  const flagsC = useMemo(() => (risk ? topFlags(risk, q / 100) : null), [risk, q])
-  const flagsP = useMemo(() => (pers ? topFlags(pers, q / 100) : null), [pers, q])
+  const onKnown = known && !!out
+  const flagsC = useMemo(() => (risk ? topFlags(risk, q / 100, onKnown ? out : null) : null), [risk, q, onKnown, out])
+  const flagsP = useMemo(() => (pers ? topFlags(pers, q / 100, onKnown ? out : null) : null), [pers, q, onKnown, out])
   const capC = out && flagsC ? captured(flagsC, out) : null
   const capP = out && flagsP ? captured(flagsP, out) : null
   const top = useMemo(() => (risk ? rankCells(risk).slice(0, 8) : []), [risk])
@@ -43,7 +45,7 @@ export default function Forecast({ meta, results, sel, setSel }) {
   const chance = st && st.known ? st.pos / st.known : null
   const decM = (results?.decision ?? []).find((r) => r.code === M && +r.h === meta.horizons[hz])
   const decP = (results?.decision ?? []).find((r) => r.code === 'P' && +r.h === meta.horizons[hz])
-  const flagged = Math.round((q / 100) * g.rows * g.cols)
+  const flagged = flagsC ? flagsC.n : Math.round((q / 100) * g.rows * g.cols)
 
   return (
     <div className="screen forecast-screen">
@@ -93,15 +95,18 @@ export default function Forecast({ meta, results, sel, setSel }) {
           <div className="panels">
             <section className="panel">
               <h3>Alert planner</h3>
-              <p className="sub">Suppose teams can only survey the top <b>{q}%</b> of the map ({Math.round((q / 100) * g.rows * g.cols)} cells). Flagged cells are outlined on the maps.</p>
+              <p className="sub">{onKnown
+                ? <>Rank only the <b>{st?.known}</b> surveyed cells and flag the top <b>{q}%</b> ({flagged} cells). This is how the reported recall is scored.</>
+                : <>Suppose teams can only survey the top <b>{q}%</b> of the map ({flagged} cells). Flagged cells are outlined on the maps.</>}</p>
               <input type="range" min={1} max={50} value={q} onChange={(e) => setQ(+e.target.value)} aria-label="Alert area percent" style={{ marginTop: 8 }} />
+              <label className="check-inline" style={{ marginTop: 8 }}><input type="checkbox" checked={onKnown} onChange={(e) => setKnown(e.target.checked)} disabled={!out} /> Surveyed cells only (as in the reported metric)</label>
               {capC ? (
                 capC.pos ? (
                   <div style={{ marginTop: 10 }}>
                     <Capture label={M} hit={capC.hit} pos={capC.pos} color="var(--accent)" />
                     <Capture label="Persistence" hit={capP.hit} pos={capP.pos} color="var(--ink)" />
                     <Capture label="Random pick" hit={Math.round((q / 100) * capC.pos)} pos={capC.pos} color="var(--line-2)" approx />
-                    <p className="chart-note">Share of the {capC.pos} cells with a recorded locust that fall inside the flagged area. Ties in the risk are broken at random.</p>
+                    <p className="chart-note">Share of the {capC.pos} cells with a recorded locust that fall inside the flagged area. Ties in the risk are broken at random.{onKnown ? '' : ' Across the whole map, flags on unsurveyed cells use up the budget but can never count as hits.'}</p>
                   </div>
                 ) : <p className="chart-note" style={{ marginTop: 12 }}>No recorded locust cells in this window, so there is nothing to capture.</p>
               ) : <p className="chart-note" style={{ marginTop: 12 }}>No recorded outcome for this window. The outlined cells are where the model would send surveyors.</p>}
