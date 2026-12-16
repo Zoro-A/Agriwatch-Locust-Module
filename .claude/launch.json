@@ -4,7 +4,7 @@
     {
       "name": "prototype",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["prototype/app.py", "--port", "8000"],
+      "runtimeArgs": ["-u", "prototype/run_demo.py", "--port", "8000"],
       "port": 8000
     }
   ]
