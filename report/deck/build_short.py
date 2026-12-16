@@ -25,8 +25,9 @@ KEEP = {
     1: ('All', 15),
     4: ('Mahhee', 35),
     6: ('Mahhee', 30),
-    9: ('Mahhee', 60),
-    13: ('Mahhee', 75),
+    9: ('Mahhee', 50),
+    11: ('Mahhee', 35),
+    13: ('Mahhee', 55),
     16: ('Mahhee', 90),
     19: ('Faizan', 40),
     20: ('Faizan', 40),
@@ -88,10 +89,14 @@ N = {
        'three-valued labels (unknown is never a negative). Inputs are MODIS and ERA5-Land anomalies in 16-day steps. '
        'Persistence (recent sightings, nothing fitted) is the bar to beat. Rolling origin: 45 forecast dates in '
        '2019-2020, each model refitted only on labels available at the time.',
-    13: 'The decision rule was written down before the test (seed ensemble, paired bootstrap, Holm over 21 '
-        'comparisons) and the tuned configs were frozen before the test run. R* - a ConvLSTM that learns a '
-        'correction on top of persistence - is the only model that passes, at 28, 42 and 56 days. The plain '
-        'ConvLSTM does not beat persistence. Scope: one outbreak period, any-stage target, tested once.',
+    11: 'Everything was decided before the test. Mid-term: baselines and the plain ConvLSTM. 3 Nov: Waves A and B '
+        'pre-registered (more seeds; ConvGRU, U-Net and R). 4 Nov: Wave C1 tunes R, M and G on 2015-2016 only. '
+        '5 Nov: the frozen configs (commit 2f4c0a8) run once on 2019-2020 with 5 seeds. The decision rule (seed '
+        'ensemble, paired block bootstrap against persistence, Holm over 21 comparisons) was written first, in '
+        'docs/PREREGISTRATION.md, so no setting was picked by looking at test scores.',
+    13: 'R* - a ConvLSTM that learns a correction on top of persistence - is the only model that passes the rule from '
+        'the previous slide, at 28, 42 and 56 days (Holm p < 0.001). The plain ConvLSTM, ConvGRU and U-Net do not '
+        'beat persistence. Scope: one outbreak period, any-stage target, tested once.',
     16: 'LIVE DEMO (have it open before the talk): python prototype/app.py, http://127.0.0.1:8000. Show the landing '
         'page in 15 s, then Open the forecast: pick an origin, switch 28/42/56 days, compare R* with persistence and '
         'what surveys recorded. Use replay for history: live maps before 2020-10-15 were seen in training. A research '
