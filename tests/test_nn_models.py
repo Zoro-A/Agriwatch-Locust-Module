@@ -137,7 +137,7 @@ def test_run_tags_keep_old_names_and_separate_dev():
     assert T.out_dir("dev") == "output/tune" and T.out_dir("test") == "output"
 
 
-# ---- Wave D draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md): code only, nothing run on real data
+# ---- Wave D (docs/PREREGISTRATION.md, registered 16 Dec 2026)
 @pytest.mark.parametrize("kind", ["respredrnn", "ressimvp"])
 @pytest.mark.parametrize("cfg", ["s2-short-hi-bce", "w3-long-lo-focal"])
 def test_wave_d_models_build_and_run(kind, cfg):
@@ -208,8 +208,10 @@ def test_wave_d_jobs_refuse_to_run_before_registration(tmp_path, monkeypatch):
     assert all(j["period"] == "dev" and j["variant"] == "sight_month_pers" for j in js)
 
 
-def test_wave_d_is_not_registered_yet():
-    """Guard against running Wave D by accident: the committed pre-registration has no Wave D section yet.
-    Delete this test in the same commit that registers Wave D."""
+def test_wave_d_is_registered_and_every_kind_has_a_run_name():
+    """Wave D is in the committed pre-registration (16 Dec 2026), and the rolling runner can name each Wave D model."""
     import tuning as T
-    assert not T.wave_d_registered()
+    assert T.wave_d_registered()
+    src = open("run_rolling_nn.py", encoding="utf-8").read()
+    for kind in T.KINDS_D:
+        assert f'"{kind}":' in src

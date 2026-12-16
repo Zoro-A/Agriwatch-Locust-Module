@@ -49,6 +49,14 @@ Unzip `agriwatch_results.zip` into the `locust` folder (it holds `output/rolling
 Dataset updates: `kaggle datasets version -p . -m "message"` run from inside `kaggle/dist/dataset` (the Windows CLI
 mishandles relative paths with slashes); push the kernel from inside `kaggle/dist/kernel` with `-p .`.
 
+## Wave D (docs/PREREGISTRATION.md, Wave D)
+1. `make_bundle.py --user ... --wave D1`, new dataset version, push: 128 development runs of P (PredRNN-v2) and S (SimVP)
+   residual models on 2015-2016, written to `output/tune/`.
+2. Bring the results back, then `python select_configs.py --wave D` (refuses until all 128 exist; adds P and S to
+   `frozen.json` without touching the Wave C entries) -> `docs/WAVE_D_SELECTION.md`. **Commit both before step 3.**
+3. `make_bundle.py --user ... --wave D2`, new dataset version, push: P* and S*, seeds 0-4, on the 2019-2020 test.
+The ablation L (LightGBM residual) needs no GPU: `python run_rolling_gbm.py` on this computer.
+
 ## If the session stops early
 Make a new version of the notebook with the previous `agriwatch_results.zip` added as an extra input. Finished runs are
 skipped and interrupted runs resume from their checkpoints. `AGRI_WAVE=A` or `B` (environment variable) limits the waves.

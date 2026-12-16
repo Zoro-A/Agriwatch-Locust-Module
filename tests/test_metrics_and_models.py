@@ -105,7 +105,7 @@ def test_paired_bootstrap_and_holm():
     assert np.allclose(Mx.holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
 
 
-# ---- Wave D draft L: LightGBM residual (code only, nothing run on the test years)
+# ---- Wave D model L: LightGBM residual (unit test on a small slice of old training labels)
 def test_lightgbm_residual_learns_a_correction_on_top_of_persistence():
     from dataset import Samples
     import rolling as R

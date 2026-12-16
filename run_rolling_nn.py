@@ -29,10 +29,12 @@ ap.add_argument("--period", default="test", choices=["test", "dev"])
 ap.add_argument("--cfg", default=None, choices=T.GRID)
 a = ap.parse_args()
 target, kind, variant, seed, period, cfg = a.target, a.kind, a.variant, a.seed, a.period, a.cfg
-if kind == "resconvlstm":
+if kind.startswith("res"):                 # every persistence-residual model reads the persistence channel
     variant = "sight_month_pers"
-name = {"convlstm": "M ConvLSTM", "celllstm": "B3 per-cell LSTM", "convgru": "G ConvGRU", "unet": "U small U-Net",
-        "resconvlstm": "R persistence-residual ConvLSTM"}[kind] + ("" if variant == "env" else f" [{variant}]")
+NAMES = {"convlstm": "M ConvLSTM", "celllstm": "B3 per-cell LSTM", "convgru": "G ConvGRU", "unet": "U small U-Net",
+         "resconvlstm": "R persistence-residual ConvLSTM", "respredrnn": "P persistence-residual PredRNN-v2",
+         "ressimvp": "S persistence-residual SimVP"}
+name = NAMES[kind] + ("" if variant == "env" else f" [{variant}]")
 hp = T.settings(cfg) if cfg else dict(hidden=None, epochs_first=30, epochs_next=12, patience=6, lr=2e-3, loss="bce")
 epochs_first, epochs_next = hp["epochs_first"], hp["epochs_next"]
 if cfg:

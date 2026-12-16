@@ -7,7 +7,7 @@ from datetime import date
 
 DEV_START, DEV_END = date(2015, 1, 1), date(2016, 12, 31)
 KINDS = ("resconvlstm", "convlstm", "convgru")
-KINDS_D = ("respredrnn", "ressimvp")          # Wave D draft (docs/PREREGISTRATION_WAVE_D_DRAFT.md); not registered yet
+KINDS_D = ("respredrnn", "ressimvp")          # Wave D (docs/PREREGISTRATION.md): P PredRNN-v2, S SimVP, both residual
 SEEDS_DEV, SEEDS_FINAL = (0, 1), (0, 1, 2, 3, 4)
 WIDTH = {"s": (32, 64), "w": (64, 128)}
 LENGTH = {"short": (30, 12, 6), "long": (60, 24, 10)}       # epochs at the first refit, at later refits, patience

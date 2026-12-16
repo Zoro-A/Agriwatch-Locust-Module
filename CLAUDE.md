@@ -33,15 +33,16 @@ Run commands from this folder (`locust/`): scripts import each other by bare mod
 | `sightings.py` | Recent-sightings channels (any / breeding / surveyed per step) → `output/sightings.npz` |
 | `dataset.py` | `Samples` class: (origin, horizon) samples, `window(k)`, `sight_window(k)`, Y/M arrays, block tags |
 | `baselines.py` | B0 prior, B1 logistic, B2 random forest, B2b LightGBM+neighbours, `Persistence`, S2/S2b with sightings |
-| `nn_models.py` | `ConvLSTMNet`, `CellLSTMNet`, and the pre-registered `ConvGRUNet` (G), `UNetSmall` (U), `ResidualConvLSTMNet` (R); Wave D draft cores `ResidualPredRNNNet` (P), `ResidualSimVPNet` (S), not yet registered or run; `KINDS`, `OriginData`, `masked_bce`, `NeuralRisk` (fit/predict, CPU or CUDA via `pick_device` / `$AGRI_DEVICE`), input variants |
+| `nn_models.py` | `ConvLSTMNet`, `CellLSTMNet`, and the pre-registered `ConvGRUNet` (G), `UNetSmall` (U), `ResidualConvLSTMNet` (R); Wave D cores `ResidualPredRNNNet` (P), `ResidualSimVPNet` (S); `KINDS`, `OriginData`, `masked_bce`, `NeuralRisk` (fit/predict, CPU or CUDA via `pick_device` / `$AGRI_DEVICE`), input variants |
 | `metrics.py` | PR-AUC, recall@top-X% area, tolerant recall, Brier, block bootstrap, paired differences |
 | `rolling.py` | Rolling-origin protocol helpers (`eval_indices`, `make_groups`, `train_indices`) |
 | `run_baselines.py` | Baselines fitted on TRAIN, scored on VAL (development only) |
 | `run_rolling.py` | Rolling-origin evaluation of all baselines → `output/rolling_{target}.csv` |
 | `run_rolling_nn.py` | Rolling-origin run of any neural kind (convlstm, celllstm, convgru, unet, resconvlstm; checkpoint + resume) |
-| `run_jobs.py` | Pre-registered jobs, waves A, B, C1 (dev tuning grid, 192 runs), C2 (frozen configs, 5 seeds, test): `--list`, `--smoke`, runs locally or on every GPU in parallel |
+| `run_jobs.py` | Pre-registered jobs, waves A, B, C1 (dev tuning grid, 192 runs), C2 (frozen configs, 5 seeds, test), D1/D2 (Wave D, same pattern): `--list`, `--smoke`, runs locally or on every GPU in parallel |
 | `tuning.py` | Wave C: development period 2015–2016, the 32-config grid (width, depth, schedule, lr, loss), run naming, `frozen()` |
-| `select_configs.py` | Wave C selection from the dev runs only → `output/tune/frozen.json`, `docs/WAVE_C_SELECTION.md` |
+| `select_configs.py` | Wave C (or `--wave D`) selection from the dev runs only → `output/tune/frozen.json`, `docs/WAVE_{C,D}_SELECTION.md` |
+| `run_rolling_gbm.py` | Wave D ablation L (LightGBM residual), rolling origin on 2019–2020, seeds 0–4 |
 | `compare_models.py` | Applies the pre-registered decision rule (seed ensemble, paired bootstrap, Holm) → `docs/RESULTS_FINAL.md` |
 | `kaggle/` | `make_bundle.py` (dataset + kernel upload), `kaggle_entry.py` (runs the jobs on T4 x2), `README.md` (steps) |
 | `run_queue.sh` | Resumable queue of the sight_month seed runs (skips finished CSVs) |
@@ -123,7 +124,7 @@ model and the only one above persistence at every horizon (ensemble Δ +0.045 / 
 at 42 and 56 d) with the best Brier and top-10% recall, but Holm p = 0.71 / 0.088 / 0.084, so it is reported as promising,
 not as a win. Say exactly that. Breeding target (descriptive): R leads too. Full table: `docs/RESULTS_FINAL.md`.
 Mid-term M seeds ran on CPU, the new runs on GPU (not bit-identical; noted in the pre-registration).
-**Wave D (DRAFT, 16 Dec 2026, `docs/PREREGISTRATION_WAVE_D_DRAFT.md`):** L LightGBM residual (ablation), P PredRNN-v2 residual, S SimVP residual. Code and tests only; nothing run on real data. `run_jobs.py --wave D1|D2` refuses to start until the plan is moved into `docs/PREREGISTRATION.md` under '# Wave D' and committed (then delete `test_wave_d_is_not_registered_yet`). Calibration (descriptive, `docs/CALIBRATION.md`): R* ranks well but its risks are overconfident (ECE 0.14–0.16, Brier skill about 0 against the test-period rate), so read the maps as a ranking. 2021–2025 holds only ~84 positive cell-dates: a quiet-years false-alarm test, not a second outbreak test (`docs/NEXT_MODELS.md`).
+**Wave D (registered 16 Dec 2026 after the FYP-I defence, `docs/PREREGISTRATION.md` '# Wave D'):** L LightGBM residual (ablation, `run_rolling_gbm.py`, test only, seeds 0–4), P PredRNN-v2 residual and S SimVP residual (tuned on 2015–2016 with the Wave C grid: `run_jobs.py --wave D1`, 128 runs; then `select_configs.py --wave D`, commit, `--wave D2`). Holm family grows to 30; a second rule asks whether a model beats R*. Results pending. Calibration (descriptive, `docs/CALIBRATION.md`): R* ranks well but its risks are overconfident (ECE 0.14–0.16, Brier skill about 0 against the test-period rate), so read the maps as a ranking. 2021–2025 holds only ~84 positive cell-dates: a quiet-years false-alarm test, not a second outbreak test (`docs/NEXT_MODELS.md`).
 **Wave C (pre-registered 4 Nov 2026, section C):** R, M and G are tuned on the 2015–2016 development period only
 (32 configs × 2 seeds each; 2017–2018 has too few positives, breeding is not tuned), the best config per model is frozen
 and committed, then run once on 2019–2020 with 5 seeds; the Holm family becomes 21. Never pick settings by test scores.

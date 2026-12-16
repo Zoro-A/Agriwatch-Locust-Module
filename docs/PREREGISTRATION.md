@@ -93,3 +93,56 @@ Each chosen configuration (R*, M*, G*) is trained with seeds 0–4 on the any-st
 (2019–2020, 45 origins per horizon) and scored with the section 4 rule, using the 5-seed ensemble. The Holm family grows
 to every model the rule is applied to: M, G, U, R, M*, G*, R* × 3 horizons = 21 comparisons. Wave C is reported next to
 Wave B, never instead of it.
+
+# Wave D: new correction networks on the persistence-residual design (added 16 Dec 2026, before any Wave D run)
+Registered by the module lead after the FYP-I defence, from the draft reviewed there (the draft is in git history:
+`docs/PREREGISTRATION_WAVE_D_DRAFT.md`, commit d75b546). No Wave D model had been run on real data when this section was
+committed. **Disclosed:** Waves A–C are finished and R* is known to beat persistence, so Wave D keeps R*'s residual design
+on purpose; it re-uses the 2019–2020 test, which becomes less clean with each comparison, and the report must say so.
+
+## D.1 Questions
+1. Is R*'s gain from the residual design or from the ConvLSTM? (ablation L)
+2. Does a stronger spatio-temporal core on the same residual design beat persistence, and does it beat R*? (P and S)
+
+## D.2 Models
+All three use R's persistence-residual head exactly: logit_h = a_h · logit(clip(P, 0.02, 0.98)) + b_h + Δ_h, with a_h = 1,
+b_h = 0 and the correction initialised to zero, input variant `sight_month_pers`. Only the network that produces Δ changes.
+| Code | Model | Correction Δ | Code |
+|---|---|---|---|
+| L | LightGBM residual (ablation) | Gradient-boosted trees on the S2b features plus logit(P), trained with init_score = logit(clip(P)), so the trees learn only the correction. 300 trees, learning rate 0.05, 15 leaves, min 20 samples per leaf, row and column subsampling 0.8, no class weighting (S2b's settings). Not tuned. | `baselines.PersistenceResidualGBM` |
+| P | PredRNN-v2 residual (Wang et al. 2017; 2022) | Spatio-temporal LSTM layers with the zigzag spatio-temporal memory, 3×3 kernels, three 1×1 horizon heads; the v2 memory-decoupling loss (mean absolute cosine similarity of the two memory increments, weight 0.1) is added to the training loss. No scheduled sampling: only observed inputs are read. | `nn_models.ResidualPredRNNNet` |
+| S | SimVP residual (Gao et al. 2022) | No recurrence: per-step convolutional encoder (one stride-2 step, 28×24 → 14×12), a translator of Inception blocks (grouped 3×3 / 5×5 / 7×7) over the 12 encoded steps stacked as channels, decoder with a skip from the last step at full resolution, three 1×1 heads. | `nn_models.ResidualSimVPNet` |
+
+## D.3 Tuning (P and S only)
+Development period, grid, seeds and selection rule exactly as C.1–C.3: 2015–2016, any-stage target, the 32 configurations
+of `tuning.GRID`, seeds 0 and 1 (2 × 32 × 2 = 128 runs, `run_jobs.py --wave D1`). For P, width (32, 64) means ST-LSTM layers
+of 32 then 64 channels and depth 3 repeats the last width (a 1×1 convolution adapts the spatio-temporal memory between layers
+of different width). For S, the first width is the encoder width and each further entry adds one translator block of twice
+that width. The chosen configurations are added to `output/tune/frozen.json` (the Wave C entries are not changed) and written
+to `docs/WAVE_D_SELECTION.md`, and both are committed before any Wave D model is run on 2019–2020. L is not tuned and is not
+run on the development period.
+
+## D.4 Final test (run once)
+P* and S* are trained with seeds 0–4 on the any-stage target with the section 3 rolling protocol (`run_jobs.py --wave D2`).
+L follows the protocol of the tabular baselines (one model per horizon, refitted every 6 origins of that horizon with labels
+that had ended by the cut-off; `run_rolling_gbm.py`) with seeds 0–4, the seed setting the row and column subsampling. Because
+L has no tunable choice, its test runs may be made before the P and S selection. Each model is scored with its 5-seed
+ensemble (the mean of the 5 risk maps).
+
+## D.5 Decision rules
+1. **Against persistence (primary):** the section 4 rule. The Holm family grows from 21 to 30 comparisons (M, G, U, R, M*,
+   G*, R*, L, P*, S* × 3 horizons). Earlier verdicts are recomputed with the larger family and both versions are reported.
+2. **Against R\* (secondary):** a model "improves on R*" at horizon h only if its seed-mean PR-AUC is above R*'s and its
+   ensemble beats R*'s ensemble in the same paired block bootstrap, Holm-corrected over its own family of 9 comparisons
+   (L, P*, S* × 3 horizons), p < 0.05; "overall" means at 2 or more horizons.
+3. **Reading of L:** if L beats persistence overall, the residual design carries most of the gain; if L fails and R* passes,
+   the spatio-temporal network matters. Either outcome is reported.
+
+## D.6 Descriptive only (no decision)
+Calibration of every Wave D model as in `docs/CALIBRATION.md`; a Platt-recalibrated R* (two parameters refitted at each refit
+on that refit's own early-stopping holdout, past labels only) reported for Brier and ECE; the breeding target for all Wave D
+models.
+
+## D.7 Not in Wave D
+A 2021–2025 quiet-years false-alarm test (needs new Earth Engine extraction; own pre-registration if done), the N2/N3
+negative-sampling ablations, Earthformer and Prithvi.
