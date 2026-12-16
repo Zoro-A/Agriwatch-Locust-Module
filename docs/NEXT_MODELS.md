@@ -42,6 +42,27 @@ If we extract MODIS and ERA5-Land for 2021–2025 with the existing `gee/extract
 untouched test period. We can then run R* and the best new model once on it, which is a much stronger claim than
 another comparison on 2019–2020.
 
+**Correction (16 Dec 2026): 2021–2025 is a quiet period, not a second outbreak.** Counting the FAO cell-dates in our
+box, as in `data/*_box_celldate.csv`:
+
+| Year | Locust cell-dates | Survey "none found" cell-dates |
+|---|---|---|
+| 2019 | 5,525 | 1,527 |
+| 2020 | 2,984 | 15,410 |
+| 2021 | 0 | 2,778 |
+| 2022 | 0 | 2,627 |
+| 2023 | 55 | 2,514 |
+| 2024 | 27 | 2,418 |
+| 2025 | 2 | 2,219 |
+
+That is about 84 positive cell-dates against about 12,500 negatives (under 1% positive). PR-AUC on so few positives
+would be very noisy, so 2021–2025 cannot repeat the 2019–2020 comparison. It is still worth running, for a
+different question that the current claim explicitly leaves open: **does R\* raise false alarms in quiet years?**
+That test should be pre-registered as its own question, with metrics chosen for rare positives (for example the
+share of known-negative cells flagged in the top 10%, and recall of the few positives), not as a second outbreak test.
+It needs MODIS and ERA5-Land extracted for 2021–2025 with `gee/extract_inputs.js`, which runs in the team's Earth
+Engine account.
+
 ## Protocol for all of the above (unchanged)
 
 - Write the models, grids and decision rule into `docs/PREREGISTRATION.md` before running anything.
