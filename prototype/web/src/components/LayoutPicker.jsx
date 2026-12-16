@@ -2,7 +2,7 @@ import React from 'react'
 import { setMapTheme } from '../mapTheme.js'
 
 const layouts = [
-  { id: 'field', label: 'Field Atlas', map: 'atlas' },
+  { id: 'field', label: 'Field Atlas', map: 'desert' },
   { id: 'editorial', label: 'Editorial', map: 'forest' },
   { id: 'minimal', label: 'Minimal', map: 'olive' },
 ]

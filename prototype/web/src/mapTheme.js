@@ -26,6 +26,16 @@ const COMMON = {
 }
 
 export const THEMES = {
+  // Default for the Field Atlas layout: sand -> ochre -> oxblood for risk, so high risk reads as "hot" and
+  // recorded locusts share the very-high red; survey absences are sage, so they never look like low risk.
+  desert: {
+    ...COMMON, name: 'Desert heat', bg: '#fffefa', frame: '#171a16', grid: 'rgba(80,45,20,0.12)',
+    bins: binLabels(['#fbf2d0', '#f2c66d', '#e3893b', '#bf4526', '#6d1714']),
+    risk: stepStops(BREAKS, ['#fbf2d0', '#f2c66d', '#e3893b', '#bf4526', '#6d1714']),
+    pos: [[0, '#faf6e9'], [0.25, '#f2c66d'], [0.65, '#bf4526'], [1, '#6d1714']],
+    outcome: { 0: '#ebe8dc', 1: '#b9d6c4', 2: '#6d1714' },
+    flag: ['#1c2a33', '#fffefa'],
+  },
   atlas: {
     ...COMMON, name: 'Atlas teal', bg: '#fffefa', frame: '#171a16', grid: 'rgba(27,49,40,0.14)',
     bins: binLabels(['#fff8b6', '#9ed4cd', '#398d8a', '#144c4a', '#101511']),
@@ -70,7 +80,7 @@ export const THEMES = {
     flag: ['#d7301f', null],
   },
 }
-export const THEME_ORDER = ['atlas', 'forest', 'olive', 'classes', 'heat', 'blues', 'grey']
+export const THEME_ORDER = ['desert', 'atlas', 'forest', 'olive', 'classes', 'heat', 'blues', 'grey']
 
 // The demo always opens on the YlOrRd risk classes; other styles last only for the current page load.
 let current = 'classes'
