@@ -45,11 +45,15 @@ def main():
                          capture_output=True, text=True).stdout
     open("kaggle_env.txt", "w").write(env)
     print("environment:", env, flush=True)
+    # fail fast if the attached bundle is older than this wave (Kaggle can mount the previous dataset version)
+    subprocess.run([sys.executable, "run_jobs.py", "--wave", WAVE, "--list"], check=True)
     subprocess.run([sys.executable, "run_jobs.py", "--smoke"], check=True)
     p = subprocess.Popen([sys.executable, "run_jobs.py", "--wave", WAVE, "--per-gpu", "2"])
     while p.poll() is None:                    # keep a fresh results zip in case the session is cut short
         time.sleep(600); pack()
     pack()
+    if p.returncode:
+        sys.exit(f"run_jobs.py --wave {WAVE} exited with code {p.returncode}")
     subprocess.run([sys.executable, "run_jobs.py", "--wave", WAVE, "--list"])
     print("download", RESULTS, "and unzip it into the locust folder", flush=True)
 
