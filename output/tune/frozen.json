@@ -1,5 +1,7 @@
 {
   "resconvlstm": "w2-short-lo-bce",
   "convlstm": "w2-long-lo-focal",
-  "convgru": "w2-short-lo-focal"
+  "convgru": "w2-short-lo-focal",
+  "respredrnn": "s3-long-lo-bce",
+  "ressimvp": "w2-short-hi-focal"
 }

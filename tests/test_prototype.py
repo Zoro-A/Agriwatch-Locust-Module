@@ -73,7 +73,8 @@ def test_ui_data_endpoints(ready):
         assert any(o["replay"] for o in meta["origins"]) and any(not o["replay"] for o in meta["origins"])
         res = get("/api/results")
         assert {"models", "seeds", "by_period", "labels", "refits", "coverage", "decision"} <= set(res)
-        assert {r["code"] for r in res["decision"] if r["beats"] == "True"} == {"R*"}
+        passing = {r["code"] for r in res["decision"] if r["beats"] == "True"}     # docs/RESULTS_FINAL.md, 30-comparison rule
+        assert "R*" in passing and passing <= {"R*", "P*"}
         assert len(res["refits"]) == 8
         assert np.array(res["coverage"]["positive"]).shape == (C.N_ROWS, C.N_COLS)
         d = get("/api/forecast?origin=2020-04-06&mode=replay")

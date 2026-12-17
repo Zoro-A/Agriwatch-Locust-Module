@@ -1,0 +1,16 @@
+model,horizon,period,origins,prevalence,pr_auc
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},28,2014H2,1,0.0,
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},28,2015H1,12,0.08659217877094973,0.7146133557686738
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},28,2015H2,11,0.6821515892420538,0.5836368401159298
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},28,2016H1,12,0.11047180667433831,0.14045271498676765
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},28,2016H2,9,0.04020100502512563,0.11920623204594652
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},42,2014H2,2,0.0,
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},42,2015H1,12,0.19712793733681463,0.7658647665994236
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},42,2015H2,11,0.6688829787234043,0.5715832561668932
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},42,2016H1,12,0.060085836909871244,0.053622686157381985
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},42,2016H2,8,0.03918722786647315,0.13982652366619777
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},56,2014H2,3,0.0,
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},56,2015H1,12,0.2767527675276753,0.7980782588207898
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},56,2015H2,11,0.646814404432133,0.5386461903433003
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},56,2016H1,12,0.020428015564202335,0.01830323888899483
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-long-lo-focal},56,2016H2,7,0.0285204991087344,0.1055884372890214
