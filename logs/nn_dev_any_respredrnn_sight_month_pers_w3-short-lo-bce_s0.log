@@ -1,0 +1,13 @@
+P persistence-residual PredRNN-v2 [sight_month_pers] {w3-short-lo-bce} target=any period=dev: 8 refits at 2014-12-19..2016-10-15 on cuda
+refit 1/8 cutoff 2014-12-19: 129 train origins, 7 epochs, best val PR-AUC 0.230, 99s elapsed
+refit 2/8 cutoff 2015-03-22: 134 train origins, 12 epochs, best val PR-AUC 0.251, 295s elapsed
+refit 3/8 cutoff 2015-06-26: 138 train origins, 7 epochs, best val PR-AUC 0.259, 436s elapsed
+refit 4/8 cutoff 2015-09-30: 143 train origins, 8 epochs, best val PR-AUC 0.355, 603s elapsed
+refit 5/8 cutoff 2016-01-01: 148 train origins, 8 epochs, best val PR-AUC 0.357, 775s elapsed
+refit 6/8 cutoff 2016-04-06: 153 train origins, 12 epochs, best val PR-AUC 0.475, 1039s elapsed
+refit 7/8 cutoff 2016-07-11: 158 train origins, 12 epochs, best val PR-AUC 0.347, 1313s elapsed
+refit 8/8 cutoff 2016-10-15: 162 train origins, 12 epochs, best val PR-AUC 0.254, 1593s elapsed
+[any h=28] P persistence-residual PredRNN-v2 [sight_month_pers] {w3-short-lo-bce} PR-AUC 0.326 [nan,nan] prev 0.232 lift 1.41 rec@10% 0.110 tol-rec@10% 0.218 brier 0.205
+[any h=42] P persistence-residual PredRNN-v2 [sight_month_pers] {w3-short-lo-bce} PR-AUC 0.303 [nan,nan] prev 0.230 lift 1.32 rec@10% 0.095 tol-rec@10% 0.163 brier 0.210
+[any h=56] P persistence-residual PredRNN-v2 [sight_month_pers] {w3-short-lo-bce} PR-AUC 0.289 [nan,nan] prev 0.225 lift 1.29 rec@10% 0.077 tol-rec@10% 0.152 brier 0.205
+done

@@ -1,0 +1,13 @@
+S persistence-residual SimVP [sight_month_pers] {s3-long-lo-focal} target=any period=dev: 8 refits at 2014-12-19..2016-10-15 on cuda
+refit 1/8 cutoff 2014-12-19: 129 train origins, 34 epochs, best val PR-AUC 0.300, 27s elapsed
+refit 2/8 cutoff 2015-03-22: 134 train origins, 12 epochs, best val PR-AUC 0.226, 34s elapsed
+refit 3/8 cutoff 2015-06-26: 138 train origins, 12 epochs, best val PR-AUC 0.214, 42s elapsed
+refit 4/8 cutoff 2015-09-30: 143 train origins, 12 epochs, best val PR-AUC 0.362, 51s elapsed
+refit 5/8 cutoff 2016-01-01: 148 train origins, 15 epochs, best val PR-AUC 0.362, 62s elapsed
+refit 6/8 cutoff 2016-04-06: 153 train origins, 16 epochs, best val PR-AUC 0.437, 74s elapsed
+refit 7/8 cutoff 2016-07-11: 158 train origins, 12 epochs, best val PR-AUC 0.406, 83s elapsed
+refit 8/8 cutoff 2016-10-15: 162 train origins, 21 epochs, best val PR-AUC 0.363, 99s elapsed
+[any h=28] S persistence-residual SimVP [sight_month_pers] {s3-long-lo-focal} PR-AUC 0.381 [nan,nan] prev 0.232 lift 1.64 rec@10% 0.187 tol-rec@10% 0.348 brier 0.180
+[any h=42] S persistence-residual SimVP [sight_month_pers] {s3-long-lo-focal} PR-AUC 0.354 [nan,nan] prev 0.230 lift 1.54 rec@10% 0.175 tol-rec@10% 0.297 brier 0.185
+[any h=56] S persistence-residual SimVP [sight_month_pers] {s3-long-lo-focal} PR-AUC 0.363 [nan,nan] prev 0.225 lift 1.62 rec@10% 0.182 tol-rec@10% 0.321 brier 0.175
+done
